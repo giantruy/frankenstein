@@ -96,6 +96,8 @@ def plan_prompt(question: str, inventory: list[dict], caps: list[str], history=N
             "- Scanned images are read by the OCR device, not by a task: you get their full OCR text when you write the "
             "final answer. NEVER plan a task only to read, transcribe or say what an image says. If the request is only "
             "that, return tasks: [].\n"
+            "- If no machine is needed (a greeting, small talk, a question you can answer well yourself), return "
+            "tasks: [] and you answer it directly.\n"
             + follow +
             "- capability: only from the list above.\n"
             "- PARALLEL BY DEFAULT: tasks run at the same time on different devices. depends_on makes a task WAIT, so use "
@@ -111,9 +113,8 @@ def validate_plan(obj: dict, inventory: list[dict], caps: list[str], has_history
     errs = []
     units = {u["unit_id"] for u in inventory}
     tasks = obj.get("tasks") or []
-    # no tasks is fine when OCR text answers it, or when a follow-up only reworks the conversation
-    if not tasks and not has_history and not any(u["kind"] == "image" for u in inventory):
-        errs.append("plan has no tasks")
+    # no tasks is always allowed: Gemma answers by itself (a greeting, small talk, something it knows, OCR text it
+    # already has, a follow-up that only reworks its earlier answer). has_history is kept for callers.
     if len(tasks) > 8:
         errs.append("too many tasks (max 8)")
     ids = [t.get("id") for t in tasks]
@@ -205,6 +206,9 @@ def combine_prompt(question: str, plan: dict, results: dict, ocr_texts=None, his
             + _ocr_block(ocr_texts) +
             f"RESULTS FROM THE CLUSTER (each task ran on the device named):\n{json.dumps(rows, indent=1) if rows else '(no tasks)'}\n\n"
             "Write the final answer for the user:\n"
+            + ("- No machine worked on this message: reply to the user yourself, directly and naturally (for a greeting or "
+               "thanks, a short friendly reply). Talk TO the user, never about them or about the request.\n"
+               if not plan.get("tasks") else "")
             + ("- This is a follow-up in a chat: answer the new request in the context of the conversation above (it may "
                "ask you to change or continue your earlier answer). Do not repeat earlier answers unless asked.\n"
                if history else "") +

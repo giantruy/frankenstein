@@ -19,7 +19,7 @@ sys.path.insert(0, ROOT)
 os.environ["FRANK_COORD_PROVIDER"] = "offline-rules"
 os.environ["FRANK_DEVICES"] = "none"
 os.environ["FRANK_UI_PASSWORD_FILE"] = "none"
-from frankenstein import dispatcher as D  # noqa: E402
+from frankenstein import dispatcher as D, storage  # noqa: E402
 from frankenstein.common import load_config  # noqa: E402
 from frankenstein.webauth import Auth  # noqa: E402
 
@@ -33,8 +33,8 @@ def check(name, cond, detail=""):
 
 
 tmp = tempfile.mkdtemp(prefix="frank-ops-")
-D.RUNS_DIR = tmp
-D.CHATS_DIR = os.path.join(tmp, "_chats")
+storage.RUNS_DIR = D.RUNS_DIR = tmp
+storage.CHATS_DIR = D.CHATS_DIR = os.path.join(tmp, "_chats")
 
 # atomic save: no temp files left behind, and the old file survives a failed write
 p = os.path.join(tmp, "x", "a.json")
@@ -47,6 +47,8 @@ check("atomic save writes valid JSON", json.load(open(p))["v" if "v" in json.loa
 check("atomic save leaves no temp files", not [f for f in os.listdir(os.path.dirname(p)) if f.endswith(".tmp")])
 
 cfg = load_config(os.path.join(ROOT, "config", "frankenstein.cluster.json"))
+check("config merge keeps default deadlines the file does not set", cfg["dispatcher"]["deadlines_s"].get("task") == 420
+      and cfg["dispatcher"]["deadlines_s"]["extract"] == 180)
 cfg["coordinator"]["provider"] = "offline-rules"
 cfg["dispatcher"]["keep_finished_runs_s"] = 0
 hub = D.Hub(cfg)
@@ -85,8 +87,17 @@ check("chat still shows the archived turn", [t["id"] for t in hub.chat_view("c1"
 hub._archive_cache.clear()
 check("archived run reloads from run.json", (hub._any_run("r-done") or {}).get("question") == "q r-done")
 
+# a run that was still working when the dispatcher stopped: after a restart it shows as interrupted, not stuck
+crash = fake_run("r-crash", status="extracting")
+del hub.runs["r-crash"]  # the old dispatcher is gone
+
 # a fresh dispatcher keeps only a small index in memory
 hub2 = D.Hub(cfg)
+v = hub2._any_run("r-crash")
+check("interrupted run shows as failed after a restart", v and v["status"] == "error" and "interrupted" in v.get("error", ""))
+check("...and in the run list", hub2.archived["r-crash"]["status"] == "error")
+saved = hub2.create_run("saved at once?", [], {"mode": "plan_only"})
+check("a new run is on disk the moment it is submitted", os.path.exists(os.path.join(tmp, saved["id"], "run.json")))
 check("restart: old runs indexed, not loaded whole", "r-done" in hub2.archived and set(hub2.archived["r-done"]) == {"id", "status", "question", "submitted"})
 
 for n in range(D.STATE_RUNS + 25):
@@ -123,6 +134,20 @@ for i in range(1100):
     a.fails[f"10.0.{i // 250}.{i % 250}"] = [1, 0, time.time() - 7200]  # old, quiet addresses
 a.login("10.9.9.9", "wrong")
 check("failed-login table stays bounded", len(a.fails) < 50, len(a.fails))
+
+# a message no machine needs ("Hi"): an empty plan is valid everywhere, and Gemma's answer prompt builds
+from frankenstein import general as G  # noqa: E402
+check("empty plan is valid (dispatcher check)", G.validate_plan({"tasks": []}, [], ["writing"])[0] == [])
+try:
+    p = G.combine_prompt("Hi", {"tasks": []}, {}) + G.combine_prompt("thanks", {"tasks": []}, {}, None, [{"question": "q", "answer": "a"}])
+    check("answer prompt builds with no tasks (with and without history)", "Talk TO the user" in p)
+except Exception as e:
+    check("answer prompt builds with no tasks (with and without history)", False, repr(e))
+import subprocess  # noqa: E402
+js = ("const {checkGeneralPlan}=require(process.argv[1]);"
+      "process.stdout.write(JSON.stringify(checkGeneralPlan({tasks:[]},{units:[],capabilities:['writing']})))")
+out = subprocess.run(["node", "-e", js, os.path.join(ROOT, "n8n", "plan_check.js")], capture_output=True, text=True)
+check("empty plan is valid (n8n plan check)", out.returncode == 0 and out.stdout == "[]", out.stdout + out.stderr)
 
 print("\nRESULT:", "ALL PASS" if ok_all else "SOME FAILED")
 sys.exit(0 if ok_all else 1)

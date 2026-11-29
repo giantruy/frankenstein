@@ -41,23 +41,25 @@ DEFAULT_CONFIG = {
     # scanned pages: OCR first (PP-OCRv6 tiny on ONNX Runtime, on the laptop(s) that pass the OCR preflight),
     # then the text model reads the OCR text. Replaces the 2B vision model.
     "ocr": {"det": "PP-OCRv6_tiny_det", "rec": "PP-OCRv6_tiny_rec", "label": "PP-OCRv6_tiny (ONNX Runtime)"},
-    # scanned pages: OCR first (PP-OCRv6 tiny on ONNX Runtime, on the laptop(s) that pass the OCR preflight),
-    # then the text model reads the OCR text. Replaces the 2B vision model.
-    "ocr": {"det": "PP-OCRv6_tiny_det", "rec": "PP-OCRv6_tiny_rec", "label": "PP-OCRv6_tiny (ONNX Runtime)"},
 }
 
 
+def _merge(base: dict, over: dict) -> None:
+    """Deep merge: a config file that sets one deadline keeps the defaults for the others."""
+    for k, v in over.items():
+        if isinstance(v, dict) and isinstance(base.get(k), dict):
+            _merge(base[k], v)
+        else:
+            base[k] = v
+
+
 def load_config(path: str | None = None) -> dict:
+    """DEFAULT_CONFIG, deep-merged with the config file, then FRANK_* env overrides. Keys: docs/CONFIG.md."""
     cfg = json.loads(json.dumps(DEFAULT_CONFIG))
     path = path or os.environ.get("FRANK_CONFIG") or os.path.join(ROOT, "frankenstein.config.json")
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
-            user = json.load(f)
-        for k, v in user.items():
-            if isinstance(v, dict) and isinstance(cfg.get(k), dict):
-                cfg[k].update(v)
-            else:
-                cfg[k] = v
+            _merge(cfg, json.load(f))
     env = os.environ
     if env.get("FRANK_COORD_PROVIDER"):
         cfg["coordinator"]["provider"] = env["FRANK_COORD_PROVIDER"]

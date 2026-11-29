@@ -26,25 +26,46 @@ Setup is in the [README](../README.md) (setup guide) and [MAIN_LAPTOP.md](MAIN_L
 
 | Part | Code | Listens on | Who may call it |
 |---|---|---|---|
-| Dispatcher + web UI | `frankenstein/dispatcher.py`, `webauth.py`, `ui/` | 0.0.0.0:8700 | people (password session), machines (dispatcher key) |
+| Dispatcher + web UI | `frankenstein/dispatcher.py` and its modules (below), `webauth.py`, `ui/` | 0.0.0.0:8700 | people (password session), machines (dispatcher key) |
 | n8n | `n8n/frankenstein.json` (built by `tools/build_n8n.py`) | :5678 | webhooks: dispatcher key; editor: n8n's own login |
 | Gemma (coordinator) | llama-server | 127.0.0.1:8090 | n8n only (main key) |
 | Web search | `services/web_server.py` | 127.0.0.1:8095 | n8n only (main key) |
 | Device services | llama-server, `services/*.py` | each device's LAN address | n8n only (that device's key) |
+
+### Inside the dispatcher
+
+`Hub` (in `dispatcher.py`) holds the shared state (workers, jobs, runs, chats, events, one lock) and is assembled from
+one module per part:
+
+| Module | Responsibility |
+|---|---|
+| `dispatcher.py` | `Hub` (shared state + event log), `main()`; joins the parts below |
+| `jobqueue.py` | workers and devices, leases, heartbeats, deadlines, retries, dependencies, overflow routing, results, memory clean-up |
+| `runstore.py` | creating and saving runs (atomically), the archive of finished runs, the views the UI polls |
+| `pipeline_event.py` | the event-brief pipeline (plan, extraction, checks, review, rechecks, brief); the run entry point |
+| `pipeline_chat.py` | chat mode (plan, parallel tasks, answer) and the chats (history, carried files) |
+| `httpapi.py` | the web server: pages, API routes, login gate, security checks |
+| `storage.py` | data folder paths and crash-safe JSON writes |
+| `webauth.py` | passwords, sessions, the machine key, the login lockout |
 
 ## How a chat message flows
 
 1. The browser posts the message (and files) to `/api/runs`. The dispatcher finds or starts the chat, adds the earlier
    turns (last 6) and the chat's files, and starts OCR on any scanned image at once.
 2. Gemma plans (through n8n): 0–6 tasks, parallel by default. n8n's Code node and the dispatcher both validate the plan.
-   Tasks that would only read a scan are dropped (the OCR text goes to Gemma directly).
+   Tasks that would only read a scan are dropped (the OCR text goes to Gemma directly). **No tasks is a valid plan:** a
+   greeting, small talk, or something Gemma knows goes straight to step 4, and Gemma answers by itself.
 3. Each task becomes a job. A device takes jobs of its own capability first; an idle chat device helps another queue
    when that queue's device is busy ("overflow"). Dependent tasks wait and receive the earlier outputs.
 4. Gemma combines the outputs (and OCR text, web results, chat history) into the answer. Web text is marked untrusted.
-5. The run is saved to `runs/<id>/run.json`; the chat record to `runs/_chats/<chat>.json`.
+5. The run is saved to `runs/<id>/run.json` when it is submitted and again after every step. The chat record is saved
+   to `runs/_chats/<chat>.json`. If the dispatcher stops mid-run, that run shows as "interrupted" after the restart, so
+   the user knows to send it again.
 
 ## Trust boundaries and keys
 
+- **Internet → dispatcher (optional, ngrok):** only port 8700 is tunnelled, and only while a UI password is set.
+  Forwarded headers are trusted only from the tunnel on this laptop. n8n, Gemma and the devices are never exposed.
 - **People → dispatcher:** password (PBKDF2 hash in `secrets/ui-password.json`), 7-day HttpOnly SameSite=Strict
   session; same-origin JSON only (CSRF); host-name check (DNS rebinding); strict CSP; uploads limited to text, PDF and
   images and never served back as active content. Tested by `tests/test_web_security.py`.
@@ -74,8 +95,16 @@ All JSON records are written atomically (temp file + rename), so a crash never l
   Y stops it for good. The setup guide writes one script that starts everything.
 - **Restart the dispatcher** after changing Python code or `config/`; page files (`ui/`) are read from disk on every
   request, so UI changes are live at once. Restarting is safe: runs, chats and sessions are on disk.
-- **Health:** `/board` shows every machine's health (green / down) and what it is doing;
-  `py tools/smoke_test.py` (with `FRANK_N8N_WEBHOOK_KEY` set) tests every capability through n8n.
+- **Health:**
+  - `py tools/doctor.py` gives a read-only OK / WARN / FAIL check-up. It covers the dispatcher, Gemma, n8n and its
+    webhook, web search, every machine, the password and keys, disk use, and ngrok tunnels. It exits with status 1
+    on a failure, so a scheduled task can use it.
+  - `GET /healthz` is public and returns `{"status":"ok"}` with no data, for watchdogs and tunnels.
+  - `/board` shows every machine's health (green or down) and what it is doing.
+  - `py tools/smoke_test.py` (with `FRANK_N8N_WEBHOOK_KEY` set) tests every capability through n8n by running real
+    jobs.
+- **Settings:** every config key and environment variable is in [CONFIG.md](CONFIG.md). Changes are listed in
+  [CHANGELOG.md](../CHANGELOG.md).
 - **Memory:** finished runs leave memory 30 minutes after they end (`dispatcher.keep_finished_runs_s`) and are read back
   from disk when opened; only the newest 200 runs are listed in the run picker. Memory stays flat on a long-running laptop.
 - **Disk space:** `py tools/prune_runs.py --older-than-days 30` shows what would go; add `--delete` to delete. Runs that
@@ -94,13 +123,15 @@ All JSON records are written atomically (temp file + rename), so a crash never l
 
 ## Known limits and next steps
 
-- **Plain HTTP.** On an untrusted network, put the dispatcher behind an HTTPS reverse proxy (e.g. Caddy) so the
-  password and cookie can't be read in transit.
+- **Plain HTTP on the LAN.** On an untrusted network, put the dispatcher behind HTTPS so the password and cookie
+  can't be read in transit. For a public demo, `scripts\start_ngrok.cmd` gives an HTTPS URL that reaches only port
+  8700. With `dispatcher.trust_proxy`, the dispatcher then sees each visitor's address and marks cookies `Secure`.
+  Anyone who has the URL can try passwords, so use a long password; the lockout slows guessing.
 - **One shared password, no per-person accounts:** everyone who signs in sees every chat.
 - **n8n's editor is reachable on the LAN** (protected by n8n's own login). Setting `N8N_LISTEN_ADDRESS=127.0.0.1`
   before `n8n start` would keep it on this laptop only; everything Frankenstein needs still works.
-- **`frankenstein/dispatcher.py` is large (~1,600 lines):** queue, both pipelines and the web API in one file. A
-  future split into `hub.py` (queue + leases), `pipelines.py` and `httpapi.py` would make it easier to change safely;
-  the six test suites cover the behaviour such a split must keep.
+- **The dispatcher's parts share one `Hub` object** (mixins over shared state and one lock), so a change in one module
+  can still affect another; the six test suites cover the behaviour. Splitting the shared state itself (e.g. a
+  separate queue service) is only worth it if the dispatcher ever has to run on more than one machine.
 - **Small coordinator:** Gemma 4 E2B sometimes reads results (especially web results) less carefully than a larger
   model; Gemma 4 E4B is the next step up if the main laptop has ~8 GB free.

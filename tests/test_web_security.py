@@ -18,7 +18,7 @@ sys.path.insert(0, ROOT)
 os.environ["FRANK_UI_PASSWORD_FILE"] = "none"  # part 1 runs with login off; part 2 sets a temporary password
 os.environ["FRANK_N8N_WEBHOOK_KEY"] = "test-machine-key-0123456789abcdef"
 from frankenstein.common import load_config  # noqa: E402
-from frankenstein import dispatcher as D  # noqa: E402
+from frankenstein import dispatcher as D, storage  # noqa: E402
 
 ok_all = True
 
@@ -41,8 +41,8 @@ def req(method, path, body=None, headers=None, raw=None):
 
 
 import tempfile  # noqa: E402
-D.RUNS_DIR = tempfile.mkdtemp(prefix="frank-runs-")  # never the real runs/ or chats
-D.CHATS_DIR = os.path.join(D.RUNS_DIR, "_chats")
+storage.RUNS_DIR = D.RUNS_DIR = tempfile.mkdtemp(prefix="frank-runs-")  # never the real runs/ or chats
+storage.CHATS_DIR = D.CHATS_DIR = os.path.join(D.RUNS_DIR, "_chats")
 cfg = load_config(os.path.join(ROOT, "config", "frankenstein.cluster.json"))
 cfg["coordinator"]["provider"] = "offline-rules"
 hub = D.Hub(cfg)
@@ -130,6 +130,8 @@ check("signed out: app scripts are not served", req("GET", "/ui/ask.js")[0] == 3
 check("sign-in page and its assets are public", req("GET", "/login")[0] == 200 and req("GET", "/ui/login.js")[0] == 200
       and req("GET", "/ui/ask.css")[0] == 200 and req("GET", "/ui/welcome.js")[0] == 200)
 check("whoami says login is on", json.loads(req("GET", "/api/whoami")[2]) == {"login": True, "signed_in": False})
+st, _, b = req("GET", "/healthz")
+check("/healthz is public and reveals nothing", st == 200 and json.loads(b) == {"status": "ok"})
 check("wrong password refused", req("POST", "/api/login", {"password": "nope"}, headers={"X-Forwarded-For": "x"})[0] == 401)
 check("login is JSON-only (CSRF)", req("POST", "/api/login", raw=b"password=correct+horse+battery",
                                        headers={"Content-Type": "application/x-www-form-urlencoded"})[0] == 415)
@@ -160,6 +162,26 @@ import time as _t  # noqa: E402
 _t.sleep(1.1)  # new mtime
 json.dump(webauth.hash_password("a different password"), open(pwfile, "w"))
 check("changing the password ends every session", req("GET", "/api/state", headers={"Cookie": f"{webauth.COOKIE}={tok2}"})[0] == 401)
+
+# ---------------------------------------------------------------- behind ngrok (trust_proxy: the tunnel is on this laptop)
+check("trust_proxy is on in the cluster config", bool(cfg["dispatcher"].get("trust_proxy")))
+ng = "demo-name.ngrok-free.app"
+check("ngrok address accepted as a host name", req("GET", "/api/whoami", headers={"Host": ng})[0] == 200)
+check("look-alike domains still refused", req("GET", "/api/whoami", headers={"Host": "ngrok-free.app.evil.example"})[0] == 421)
+hub.auth.fails.clear()
+via = lambda ip, extra=None: {"Host": ng, "Origin": f"https://{ng}", "X-Forwarded-For": ip, "X-Forwarded-Proto": "https", **(extra or {})}  # noqa: E731
+for _ in range(5):
+    req("POST", "/api/login", {"password": "guess"}, headers=via("203.0.113.7"))
+check("tunnel visitor A locked after 5 wrong passwords", req("POST", "/api/login", {"password": "a different password"},
+                                                             headers=via("203.0.113.7"))[0] == 429)
+st, h, _ = req("POST", "/api/login", {"password": "a different password"}, headers=via("198.51.100.9"))
+check("tunnel visitor B is NOT locked out by A", st == 200)
+check("cookie is Secure over the HTTPS tunnel", "Secure" in h.get("set-cookie", ""))
+check("visitor A can't dodge the lock with a forged earlier address",
+      req("POST", "/api/login", {"password": "a different password"}, headers=via("1.2.3.4, 203.0.113.7"))[0] == 429)
+hub.auth.fails.clear()
+st, h, _ = req("POST", "/api/login", {"password": "a different password"})
+check("no Secure flag on plain local HTTP", st == 200 and "Secure" not in h.get("set-cookie", ""))
 
 srv.shutdown()
 print("\nRESULT:", "ALL PASS" if ok_all else "SOME FAILED")

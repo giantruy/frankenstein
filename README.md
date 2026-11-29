@@ -93,7 +93,26 @@ sure of.
   - **No password set:** login is off, and both pages show a warning that anyone on the network can use them.
     `py tools/set_password.py --off` removes the password.
 - **Plain HTTP:** the dispatcher runs over HTTP, so on an untrusted network the password and cookie can be sniffed. Use
-  it on a network you trust, or put it behind an HTTPS reverse proxy.
+  it on a network you trust, or put it behind an HTTPS reverse proxy (or ngrok, below).
+
+**Public demo URL (ngrok).**
+1. **Account:** make a free account at ngrok.com, then run this once yourself:
+   `ngrok config add-authtoken <your token>`.
+2. **Password:** set a strong web UI password (`py tools/set_password.py`). The script refuses to start without one.
+3. **Tunnel:** run `scripts\start_ngrok.cmd`, or `scripts\start_ngrok.cmd <your static domain>` to get the same URL
+   every time. The `https://…` address it prints is the demo link. Close the window to take it offline.
+
+Notes:
+- **What's exposed:** only port 8700, over HTTPS. n8n, Gemma and web search stay private.
+- **Behind the tunnel:** the dispatcher uses ngrok's forwarded visitor address, so the wrong-password lockout applies per
+  visitor, and the cookie is marked `Secure`. These forwarded headers are believed only from this laptop
+  (`dispatcher.trust_proxy`).
+- **Host names:** ngrok's domains are allowed in `dispatcher.allowed_hosts`. To allow only your own, replace the
+  `.ngrok-free.app`-style entries with your exact domain.
+- **Optional second gate:** put `user:password` in `secrets\ngrok-auth.txt`, and ngrok asks for it before anyone reaches
+  the welcome page. This may need a paid ngrok plan.
+- **Everyone signed in sees every chat.** Share the password only with your audience, and delete the demo chats
+  afterwards.
 
 Frontend → Gemma → cluster → Gemma → answer. Open `http://<main-laptop>:8700/`, sign in on the welcome page, then
 type a message in the chat (attach files if needed) and press Enter:
@@ -282,6 +301,9 @@ New-NetFirewallRule -DisplayName "Frankenstein dispatcher" -Direction Inbound -P
 Then check from laptop B: `curl http://<laptop-A-ip>:8700/api/state`.
 
 ### Configuration (`frankenstein.config.json`)
+The main keys are below. Every key and `FRANK_*` environment variable is in [docs/CONFIG.md](docs/CONFIG.md). The file
+is deep-merged into the defaults, so list only the keys you change.
+
 | key | default | notes |
 |---|---|---|
 | `models.text` / `models.image` | `qwen2.5:1.5b-instruct` / `qwen3-vl:2b-instruct` | env `FRANK_TEXT_MODEL` / `FRANK_IMAGE_MODEL` |
@@ -345,7 +367,9 @@ Results go to `bench/results/<timestamp>-club.{json,md}`.
 - `py tests/test_general.py` covers general mode: planning, parallel tasks on different devices, dependencies, combining.
 - `py tests/test_devices.py` covers the LAN device layer: keys, one job at a time per device, deadlines, a device dying mid-batch.
 - `py tests/test_web_security.py` covers the web UI and API: headers, CSRF, DNS rebinding, uploads, the login, the welcome page.
-- `py tests/test_ops.py` covers long-running behaviour: atomic saves, finished runs leaving memory, the run list limit, quiet disconnects.
+- `py tests/test_ops.py` covers long-running behaviour: atomic saves, finished runs leaving memory, the run list limit, quiet disconnects, interrupted runs, config merging, empty plans.
+
+To check a running cluster (not a test; it changes nothing), run `py tools/doctor.py`.
 
 Run them all:
 ```powershell
@@ -354,7 +378,8 @@ foreach ($t in 'test_workflow','test_faults','test_general','test_devices','test
 
 ## Layout
 ```
-frankenstein/  dispatcher.py (queue, pipelines, web API)  general.py (chat mode)  devices.py (LAN devices)  webauth.py (login)
+frankenstein/  dispatcher.py (Hub + main) = jobqueue.py  runstore.py  pipeline_event.py  pipeline_chat.py  httpapi.py  storage.py
+               general.py (chat prompts)  devices.py (LAN devices)  webauth.py (login)
                coordinator.py  providers.py  checks.py  ingest.py  pdfmini.py  ocr_ppocr.py  worker.py  submit.py  common.py
 services/      model services: ocr_server.py  embed_server.py  sd_turbo_server.py  web_server.py (web search)  authhttp.py
 ui/            welcome.html, login.html, ask.html (chat), index.html (machine details) + theme.css/theme.js shared themes
@@ -362,8 +387,9 @@ n8n/           frankenstein.json (one workflow, built by tools/build_n8n.py)  pl
 config/        devices.example.json  frankenstein.cluster.json  n8n_auth.json      setup.py / setup.cmd / setup.sh: setup guide
 models/ocr/    PP-OCRv6_tiny_det/, PP-OCRv6_tiny_rec/ (inference.onnx + inference.yml; downloaded by setup)
 packets/       fictional inputs (club, demo, scored, _warmup)   answer_keys/  scoring only
-bench/         bench.py, frozen plans, results/                tools/  keys, password, n8n build, smoke test, run pruning
-tests/         six suites (above)                              docs/  ARCHITECTURE.md  DEVICES.md  MAIN_LAPTOP.md
+bench/         bench.py, frozen plans, results/                tools/  keys, password, n8n build, smoke test, doctor, run pruning
+tests/         six suites (above)                              docs/  ARCHITECTURE.md  CONFIG.md  DEVICES.md  MAIN_LAPTOP.md
+scripts/       start_main.cmd  start_web.cmd  start_ngrok.cmd   CHANGELOG.md  what changed
 runs/          one folder per run: sources/ + run.json (full trace); _chats/ conversations; _sessions.json sign-ins
 ```
 

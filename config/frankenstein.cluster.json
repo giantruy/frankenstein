@@ -8,7 +8,9 @@
     "recheck_prefers_other_worker_s": 6,
     "max_active_jobs_per_machine": 1,
     "deadlines_s": {"extract": 180, "recheck": 300, "ocr": 60, "summarize": 120, "embed": 60,
-                    "illustrate": 300, "code": 240, "tokbench": 300, "reset_warmup": 600}
+                    "illustrate": 300, "code": 240, "tokbench": 300, "reset_warmup": 600},
+    "trust_proxy": true,
+    "allowed_hosts": [".ngrok-free.app", ".ngrok.app", ".ngrok-free.dev", ".ngrok.dev"]
   },
   "generation": {"temperature": 0, "seed": 42, "num_predict": 1024, "cache_prompt": false},
   "coordinator": {

@@ -432,7 +432,7 @@ class DeviceExecutor:
                 raise DeviceError(f"embed returned {len(vecs)} vectors for {len(texts)} texts")
             return {"output": {"vectors": vecs}, "model_reported": data.get("model") or svc.get("model"), "ollama": None}
         if kind == "ocr":
-            from .dispatcher import RUNS_DIR
+            from .storage import RUNS_DIR
             rid, doc = job["run_id"], job["source_path"].rsplit("/", 1)[-1]
             import urllib.parse
             with open(os.path.join(RUNS_DIR, rid, "sources", urllib.parse.unquote(doc)), "rb") as f:
