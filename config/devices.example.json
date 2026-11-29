@@ -1,0 +1,165 @@
+{
+  "_comment": "Copy to config/devices.json and set each host. NO SECRETS HERE: bearer keys live in n8n credentials named 'Frankenstein <device id>' (see tools/make_keys.py). After editing, regenerate the n8n workflows: py tools/build_n8n.py",
+  "relay": {
+    "mode": "n8n",
+    "n8n_url": "http://127.0.0.1:5678",
+    "device_call_path": "/webhook/frankenstein/device-call",
+    "webhook_auth_header": "X-Frankenstein-Key"
+  },
+  "health_interval_s": 5,
+  "devices": [
+    {
+      "id": "main",
+      "label": "Main laptop (Windows 11, 32 GB): n8n + Gemma 4",
+      "host": "127.0.0.1",
+      "hardware": {
+        "os": "Windows 11",
+        "ram_gb": 31.9,
+        "ram_free_gb": 6.0,
+        "accel": "cpu",
+        "note": "idles at 25.9 GB used"
+      },
+      "services": [
+        {
+          "name": "gemma",
+          "kind": "llama_chat",
+          "capability": "coordinate",
+          "port": 8090,
+          "model": "ggml-org/gemma-4-E2B-it-GGUF:Q4_0",
+          "quant": "Q4_0"
+        }
+      ]
+    },
+    {
+      "id": "pi5",
+      "label": "Raspberry Pi 5 (16 GB, Debian/arm64)",
+      "host": "192.168.50.21",
+      "hardware": {
+        "os": "Raspberry Pi OS (Debian)",
+        "arch": "arm64",
+        "ram_gb": 16,
+        "accel": "cpu (Cortex-A76 NEON)"
+      },
+      "services": [
+        {
+          "name": "qwen",
+          "kind": "llama_chat",
+          "capability": "text",
+          "port": 8080,
+          "model": "qwen2.5-1.5b-instruct-q4_k_m",
+          "quant": "Q4_K_M"
+        },
+        {
+          "name": "minilm",
+          "kind": "embed",
+          "capability": "embed",
+          "port": 8081,
+          "model": "all-MiniLM-L6-v2",
+          "note": "ONNX service (services/embed_server.py) or llama-server --embeddings"
+        }
+      ]
+    },
+    {
+      "id": "debian4",
+      "label": "Debian box (4 GB DDR3)",
+      "host": "192.168.50.22",
+      "hardware": {
+        "os": "Debian",
+        "arch": "x86_64",
+        "ram_gb": 4,
+        "accel": "cpu"
+      },
+      "services": [
+        {
+          "name": "lfm-instruct",
+          "kind": "llama_chat",
+          "capability": "summarize",
+          "port": 8080,
+          "model": "LFM2.5-1.2B-Instruct-Q4_K_M",
+          "quant": "Q4_K_M"
+        }
+      ]
+    },
+    {
+      "id": "win11-coder",
+      "label": "Windows 11 (coder)",
+      "host": "192.168.50.23",
+      "hardware": {
+        "os": "Windows 11",
+        "ram_gb": null,
+        "accel": "cpu"
+      },
+      "services": [
+        {
+          "name": "coder",
+          "kind": "llama_chat",
+          "capability": "code",
+          "port": 8080,
+          "model": "qwen2.5-coder-1.5b-instruct-q4_k_m",
+          "quant": "Q4_K_M"
+        }
+      ]
+    },
+    {
+      "id": "win11-ocr",
+      "label": "Windows 11 Surface Laptop 7 (16 GB, Snapdragon X Elite): PP-OCRv6",
+      "host": "192.168.50.24",
+      "hardware": {
+        "os": "Windows 11",
+        "arch": "arm64",
+        "ram_gb": 15.6,
+        "accel": "cpu (Snapdragon X Elite, 12 cores)"
+      },
+      "services": [
+        {
+          "name": "ppocr",
+          "kind": "ppocr",
+          "capability": "ocr",
+          "port": 8070,
+          "model": "PP-OCRv6_tiny (ONNX Runtime)"
+        }
+      ]
+    },
+    {
+      "id": "win10-sd",
+      "label": "Windows 10 (32 GB): SD-Turbo",
+      "host": "192.168.50.25",
+      "hardware": {
+        "os": "Windows 10",
+        "ram_gb": 32,
+        "accel": "cpu (OpenVINO)"
+      },
+      "services": [
+        {
+          "name": "sd-turbo",
+          "kind": "sd",
+          "capability": "illustrate",
+          "port": 8060,
+          "model": "rupeshs/sd-turbo-openvino"
+        }
+      ]
+    },
+    {
+      "id": "win10-think",
+      "label": "Windows 10: LFM2.5 Thinking",
+      "host": "192.168.50.26",
+      "hardware": {
+        "os": "Windows 10",
+        "ram_gb": null,
+        "accel": "cpu"
+      },
+      "services": [
+        {
+          "name": "lfm-thinking",
+          "kind": "llama_chat",
+          "capability": "check",
+          "port": 8080,
+          "model": "LFM2.5-1.2B-Thinking-Q4_K_M",
+          "quant": "Q4_K_M"
+        }
+      ]
+    }
+  ],
+  "benchmark_placement_note": "For the solo-vs-cluster comparison the same text model must run on 2+ devices. Recommended (see docs/DEVICES.md): add a second llama-server with qwen2.5-1.5b-instruct-q4_k_m on win10-sd (32 GB) and win10-think, as services {name: 'qwen', capability: 'text', port: 8082}.",
+  "_url_option": "Any OpenAI-compatible server (llama-server, LM Studio, Ollama, vLLM, ...): instead of host + port a service may give \"url\": \"http://192.168.x.x:1234/v1\". Set \"model\" to the exact id the server lists at GET /v1/models. The server's API key goes into the n8n OpenAI credential 'Frankenstein <device id> \u00b7 OpenAI API' (API Key field), never here."
+}

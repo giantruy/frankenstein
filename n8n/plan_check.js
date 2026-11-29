@@ -1,0 +1,42 @@
+// Plan structure check that runs INSIDE n8n (Code node of the "Frankenstein · Gemma" workflow) on every plan Gemma
+// returns, before the dispatcher sees it. tools/build_n8n.py inlines this file; tools/n8n_emulator.py runs it with node.
+// The dispatcher validates the plan again (field catalog, auto-repairs); errors from both go back to Gemma for repair.
+function checkPlan(plan, ctx) {
+  const errors = [];
+  if (!plan || typeof plan !== 'object') return ['plan is not a JSON object'];
+  const jobs = Array.isArray(plan.jobs) ? plan.jobs : null;
+  if (!jobs || jobs.length === 0) return ['plan.jobs must be a non-empty array'];
+  const units = new Map((ctx.units || []).map(u => [u.unit_id, u]));
+  const caps = new Set(ctx.capabilities || ['text']);
+  const schemas = new Set(ctx.schemas || []);
+  const ids = new Set();
+  for (const j of jobs) {
+    const id = j && j.id;
+    if (!id || typeof id !== 'string') { errors.push('a job has no id'); continue; }
+    if (ids.has(id)) errors.push(`duplicate job id ${id}`);
+    ids.add(id);
+    if (!units.has(j.unit_id)) errors.push(`${id}: unit_id ${JSON.stringify(j.unit_id)} is not in the uploaded inventory`);
+    if (!Array.isArray(j.capabilities) || j.capabilities.length !== 1 || !caps.has(j.capabilities[0]))
+      errors.push(`${id}: capabilities must be one of ${[...caps].join(', ')}`);
+    const sch = j.output_schema || {};
+    if (!sch.name || (schemas.size && !schemas.has(sch.name) && !(sch.custom_fields || []).length))
+      errors.push(`${id}: output_schema.name ${JSON.stringify(sch.name)} is not a known schema`);
+    if (!Array.isArray(j.depends_on)) errors.push(`${id}: depends_on must be an array`);
+    if (!j.task || !String(j.task).trim()) errors.push(`${id}: empty task`);
+  }
+  // dependencies exist and form no cycle
+  const graph = new Map(jobs.filter(j => j && j.id).map(j => [j.id, (j.depends_on || [])]));
+  for (const [id, deps] of graph) for (const d of deps) if (!graph.has(d)) errors.push(`${id}: depends_on unknown job ${d}`);
+  const state = new Map();
+  const visit = (n) => {
+    if (state.get(n) === 1) return true;
+    if (state.get(n) === 2) return false;
+    state.set(n, 1);
+    const cyc = (graph.get(n) || []).some(m => graph.has(m) && visit(m));
+    state.set(n, 2);
+    return cyc;
+  };
+  for (const n of graph.keys()) if (visit(n)) { errors.push('dependency cycle'); break; }
+  return errors;
+}
+if (typeof module !== 'undefined') module.exports = { checkPlan };

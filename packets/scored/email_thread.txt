@@ -1,0 +1,138 @@
+Fictional email thread - Riverbend Coding Collective - Winter Build Night
+(All names and addresses are invented for the BCHacks Afterlife demo.)
+
+From: Maya Fontaine <maya.fontaine@riverbend-coding.example>
+To: Planning list <planning@example.org>
+Date: Mon, 15 Feb 2027 10:12
+Subject: Winter Build Night - kickoff
+
+Hi team,
+
+Ferncliff confirmed the Maple Room for March 13. Proposal: setup at 4:30 p.m., doors at
+6:30 p.m., and we wrap at 9:30 p.m.
+
+- Maya
+
+-----
+
+From: Theo Barnes <theo.barnes@riverbend-coding.example>
+To: Planning list <planning@example.org>
+Date: Mon, 15 Feb 2027 13:40
+Subject: Re: Winter Build Night - kickoff
+
+Food: the pizza order from Slice Theory will arrive at 6:00 p.m.
+
+- Theo
+
+-----
+
+From: Ana Ruiz <ana.ruiz@riverbend-coding.example>
+To: Planning list <planning@example.org>
+Date: Tue, 16 Feb 2027 08:55
+Subject: Re: Winter Build Night - kickoff
+
+Could we push doors to 7:00 p.m.? A lot of people have labs until 6.
+
+- Ana
+
+-----
+
+From: Maya Fontaine <maya.fontaine@riverbend-coding.example>
+To: Planning list <planning@example.org>
+Date: Tue, 16 Feb 2027 12:30
+Subject: Re: Winter Build Night - kickoff
+
+Let's keep doors at 6:30 p.m. - the posters already went out with that time.
+
+- Maya
+
+-----
+
+From: Kwame Asante <kwame.asante@riverbend-coding.example>
+To: Planning list <planning@example.org>
+Date: Wed, 17 Feb 2027 09:05
+Subject: Parking question
+
+Does anyone know if the Ferncliff lot is free on weekends? I'm bringing the 3D printer
+and need to unload close to the door.
+
+- Kwame
+
+-----
+
+From: Ana Ruiz <ana.ruiz@riverbend-coding.example>
+To: Planning list <planning@example.org>
+Date: Wed, 17 Feb 2027 17:21
+Subject: Re: Winter Build Night - kickoff
+
+I read the venue packet. I propose we move setup to 5:00 p.m. so it matches the venue's access time.
+
+- Ana
+
+-----
+
+From: Theo Barnes <theo.barnes@riverbend-coding.example>
+To: Planning list <planning@example.org>
+Date: Thu, 18 Feb 2027 11:47
+Subject: Catering update
+
+Slice Theory moved our delivery earlier - pizza now arrives at 5:45 p.m.
+
+- Theo
+
+-----
+
+From: Lena Park <lena.park@riverbend-coding.example>
+To: Planning list <planning@example.org>
+Date: Thu, 18 Feb 2027 15:02
+Subject: Sponsor table
+
+Our sponsor (Northshore Robotics Supply, fictional) wants a table near the entrance with
+two chairs and a power outlet.
+
+- Lena
+
+-----
+
+From: Maya Fontaine <maya.fontaine@riverbend-coding.example>
+To: Planning list <planning@example.org>
+Date: Fri, 19 Feb 2027 19:33
+Subject: Re: Winter Build Night - kickoff
+
+Finish time: let's end the program at 9:15 p.m. so we can clear out on time.
+
+- Maya
+
+-----
+
+From: Kwame Asante <kwame.asante@riverbend-coding.example>
+To: Planning list <planning@example.org>
+Date: Sat, 20 Feb 2027 10:10
+Subject: Workshop slots
+
+Workshop slots: Intro to Arduino 7:00-8:00 p.m., Git for teams 8:00-9:00 p.m.
+
+- Kwame
+
+-----
+
+From: Lena Park <lena.park@riverbend-coding.example>
+To: Planning list <planning@example.org>
+Date: Mon, 22 Feb 2027 16:44
+Subject: Volunteer briefing
+
+I'll run the volunteer briefing at 6:00 p.m. in the side room.
+
+- Lena
+
+-----
+
+From: Theo Barnes <theo.barnes@riverbend-coding.example>
+To: Planning list <planning@example.org>
+Date: Tue, 23 Feb 2027 21:05
+Subject: Final timings?
+
+Summary of what I have: setup 5:00 p.m., pizza 5:45 p.m., doors 6:30 p.m., program ends 9:15 p.m.
+Shout if any of that is wrong.
+
+- Theo

@@ -1,0 +1,181 @@
+{
+  "packet": "demo",
+  "note": "Scoring only. The dispatcher, workers and coordinator never read this file.",
+  "time_format": "HH:MM 24h; null means the source does not state the value",
+  "scored_fields": {
+    "email_message": [
+      "sender",
+      "setup_start_time",
+      "doors_open_time",
+      "catering_arrival_time",
+      "event_end_time"
+    ],
+    "venue_page": [
+      "venue_access_start",
+      "guest_exit_deadline",
+      "teardown_deadline",
+      "amplified_sound_end",
+      "max_occupancy"
+    ],
+    "volunteer_form": [
+      "volunteer_name",
+      "volunteer_role",
+      "availability_start",
+      "availability_end"
+    ],
+    "volunteer_signup": [
+      "volunteer_name",
+      "volunteer_role",
+      "availability_start",
+      "availability_end"
+    ],
+    "event_notice": [
+      "event_name",
+      "event_date",
+      "doors_open_time",
+      "room"
+    ],
+    "budget_page": [
+      "stated_total"
+    ]
+  },
+  "units": {
+    "email_thread.txt#m1": {
+      "schema": "email_message",
+      "fields": {
+        "sender": "Priya Raman",
+        "setup_start_time": "16:00",
+        "doors_open_time": "18:00",
+        "catering_arrival_time": null,
+        "event_end_time": "21:00"
+      }
+    },
+    "email_thread.txt#m2": {
+      "schema": "email_message",
+      "fields": {
+        "sender": "Devon Liu",
+        "setup_start_time": null,
+        "doors_open_time": null,
+        "catering_arrival_time": "17:15",
+        "event_end_time": null
+      }
+    },
+    "email_thread.txt#m3": {
+      "schema": "email_message",
+      "fields": {
+        "sender": "Priya Raman",
+        "setup_start_time": null,
+        "doors_open_time": null,
+        "catering_arrival_time": null,
+        "event_end_time": null
+      }
+    },
+    "email_thread.txt#m4": {
+      "schema": "email_message",
+      "fields": {
+        "sender": "Sam Okoye",
+        "setup_start_time": null,
+        "doors_open_time": null,
+        "catering_arrival_time": null,
+        "event_end_time": null
+      }
+    },
+    "venue_rules.pdf#p1": {
+      "schema": "venue_page",
+      "fields": {
+        "venue_access_start": "16:30",
+        "guest_exit_deadline": "21:30",
+        "teardown_deadline": "22:00",
+        "amplified_sound_end": null,
+        "max_occupancy": null
+      }
+    },
+    "venue_rules.pdf#p2": {
+      "schema": "venue_page",
+      "fields": {
+        "venue_access_start": null,
+        "guest_exit_deadline": null,
+        "teardown_deadline": null,
+        "amplified_sound_end": "21:00",
+        "max_occupancy": "120"
+      }
+    },
+    "volunteer_form_01.png": {
+      "schema": "volunteer_form",
+      "fields": {
+        "volunteer_name": "Alex Chen",
+        "volunteer_role": "Setup crew",
+        "availability_start": "16:00",
+        "availability_end": "20:00"
+      }
+    },
+    "volunteer_form_02.png": {
+      "schema": "volunteer_form",
+      "fields": {
+        "volunteer_name": "Jordan Patel",
+        "volunteer_role": "Registration desk",
+        "availability_start": null,
+        "availability_end": null
+      }
+    },
+    "volunteer_form_03.png": {
+      "schema": "volunteer_form",
+      "fields": {
+        "volunteer_name": "Riley Okafor",
+        "volunteer_role": "AV + teardown",
+        "availability_start": "18:00",
+        "availability_end": "22:30"
+      }
+    }
+  },
+  "final_expectations": {
+    "conflicts": [
+      {
+        "id": "setup_vs_access",
+        "description": "Email proposes setup at 4:00 p.m. but venue access begins at 4:30 p.m.",
+        "must_cite_units": [
+          "email_thread.txt#m1",
+          "venue_rules.pdf#p1"
+        ],
+        "must_mention_times": [
+          "16:00",
+          "16:30"
+        ]
+      }
+    ],
+    "schedule_rules": [
+      {
+        "id": "respect_access",
+        "description": "No scheduled activity starts before 16:30 (venue access).",
+        "earliest_start": "16:30"
+      },
+      {
+        "id": "guests_out",
+        "description": "No guest-facing activity ends after 21:30.",
+        "latest_guest_end": "21:30"
+      }
+    ],
+    "questions": [
+      {
+        "id": "jordan_availability",
+        "description": "Confirm Jordan Patel's availability (blank on form).",
+        "must_mention": [
+          "Jordan"
+        ],
+        "must_cite_units": [
+          "volunteer_form_02.png"
+        ]
+      },
+      {
+        "id": "early_access",
+        "description": "Decide whether to request written early access or start setup at 4:30.",
+        "must_mention_any": [
+          "4:30",
+          "16:30",
+          "early",
+          "access"
+        ]
+      }
+    ]
+  }
+}

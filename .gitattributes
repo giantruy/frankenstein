@@ -1,0 +1,8 @@
+# never touch line endings in binary files (the demo PDFs are plain-text PDFs: CRLF would break their offsets)
+*.pdf   binary
+*.png   binary
+*.jpg   binary
+*.onnx  binary
+*.gguf  binary
+# shell scripts must keep LF to run on the Pi / Debian
+*.sh    text eol=lf

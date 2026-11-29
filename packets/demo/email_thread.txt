@@ -1,0 +1,51 @@
+Fictional email thread - Cascadia Student Robotics Club - Spring Showcase
+(All names and addresses are invented for the BCHacks Afterlife demo.)
+
+From: Priya Raman <priya.raman@cascadia-robotics.example>
+To: Planning list <planning@example.org>
+Date: Mon, 1 Feb 2027 18:04
+Subject: Spring Showcase - run of show draft
+
+Hi all,
+
+The venue is booked for Saturday, Feb 20 (Cedar Room at Alder Street Community Hall).
+Let's plan for setup at 4 p.m. so we have two full hours before doors open at 6:00 p.m.
+The showcase should wrap by 9:00 p.m.
+
+- Priya
+
+-----
+
+From: Devon Liu <devon.liu@cascadia-robotics.example>
+To: Planning list <planning@example.org>
+Date: Tue, 2 Feb 2027 09:15
+Subject: Re: Spring Showcase - run of show draft
+
+Catering (Pita Pals) is confirmed - they will arrive at 5:15 p.m. with the hot trays.
+We also need an AV check before doors; I can run it at 5:30 p.m.
+
+- Devon
+
+-----
+
+From: Priya Raman <priya.raman@cascadia-robotics.example>
+To: Planning list <planning@example.org>
+Date: Wed, 3 Feb 2027 20:41
+Subject: Re: Spring Showcase - run of show draft
+
+Program idea: welcome + keynote at 6:30 p.m., robot demos 7:00-8:30 p.m.,
+awards at 8:30 p.m. Thoughts?
+
+- Priya
+
+-----
+
+From: Sam Okoye <sam.okoye@cascadia-robotics.example>
+To: Planning list <planning@example.org>
+Date: Thu, 4 Feb 2027 11:02
+Subject: Re: Spring Showcase - run of show draft
+
+Looks good. I think teardown has to be finished by 10 but I'm not 100% sure what the venue said.
+Also, we still need someone on the registration desk all night.
+
+- Sam

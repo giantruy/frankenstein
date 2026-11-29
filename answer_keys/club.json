@@ -1,0 +1,328 @@
+{
+  "packet": "club",
+  "note": "Scoring only. The dispatcher, workers and coordinator never read this file.",
+  "time_format": "HH:MM 24h; null means the source does not state the value",
+  "scored_fields": {
+    "email_message": [
+      "sender",
+      "setup_start_time",
+      "doors_open_time",
+      "catering_arrival_time",
+      "event_end_time"
+    ],
+    "venue_page": [
+      "venue_access_start",
+      "guest_exit_deadline",
+      "teardown_deadline",
+      "amplified_sound_end",
+      "max_occupancy"
+    ],
+    "volunteer_form": [
+      "volunteer_name",
+      "volunteer_role",
+      "availability_start",
+      "availability_end"
+    ],
+    "volunteer_signup": [
+      "volunteer_name",
+      "volunteer_role",
+      "availability_start",
+      "availability_end"
+    ],
+    "event_notice": [
+      "event_name",
+      "event_date",
+      "doors_open_time",
+      "room"
+    ],
+    "budget_page": [
+      "stated_total"
+    ]
+  },
+  "units": {
+    "email_thread.txt#m1": {
+      "schema": "email_message",
+      "fields": {
+        "sender": "Nadia Ferreira",
+        "setup_start_time": "17:00",
+        "doors_open_time": "19:00",
+        "catering_arrival_time": null,
+        "event_end_time": "22:00"
+      }
+    },
+    "email_thread.txt#m2": {
+      "schema": "email_message",
+      "fields": {
+        "sender": "Omar Haddad",
+        "setup_start_time": null,
+        "doors_open_time": null,
+        "catering_arrival_time": "18:15",
+        "event_end_time": null
+      }
+    },
+    "email_thread.txt#m3": {
+      "schema": "email_message",
+      "fields": {
+        "sender": "Grace Liu",
+        "setup_start_time": null,
+        "doors_open_time": null,
+        "catering_arrival_time": null,
+        "event_end_time": null
+      }
+    },
+    "email_thread.txt#m4": {
+      "schema": "email_message",
+      "fields": {
+        "sender": "Nadia Ferreira",
+        "setup_start_time": null,
+        "doors_open_time": "19:30",
+        "catering_arrival_time": null,
+        "event_end_time": null
+      }
+    },
+    "email_thread.txt#m5": {
+      "schema": "email_message",
+      "fields": {
+        "sender": "Ben Kowalski",
+        "setup_start_time": null,
+        "doors_open_time": null,
+        "catering_arrival_time": null,
+        "event_end_time": null
+      }
+    },
+    "email_thread.txt#m6": {
+      "schema": "email_message",
+      "fields": {
+        "sender": "Omar Haddad",
+        "setup_start_time": null,
+        "doors_open_time": null,
+        "catering_arrival_time": "17:15",
+        "event_end_time": null
+      }
+    },
+    "email_thread.txt#m7": {
+      "schema": "email_message",
+      "fields": {
+        "sender": "Grace Liu",
+        "setup_start_time": null,
+        "doors_open_time": null,
+        "catering_arrival_time": null,
+        "event_end_time": null
+      }
+    },
+    "email_thread.txt#m8": {
+      "schema": "email_message",
+      "fields": {
+        "sender": "Nadia Ferreira",
+        "setup_start_time": "17:00",
+        "doors_open_time": "19:30",
+        "catering_arrival_time": null,
+        "event_end_time": "22:00"
+      }
+    },
+    "venue_packet.pdf#p1": {
+      "schema": "venue_page",
+      "fields": {
+        "venue_access_start": "17:00",
+        "guest_exit_deadline": "22:30",
+        "teardown_deadline": "23:00",
+        "amplified_sound_end": null,
+        "max_occupancy": null
+      }
+    },
+    "venue_packet.pdf#p2": {
+      "schema": "venue_page",
+      "fields": {
+        "venue_access_start": "17:30",
+        "guest_exit_deadline": null,
+        "teardown_deadline": null,
+        "amplified_sound_end": null,
+        "max_occupancy": null
+      }
+    },
+    "venue_packet.pdf#p3": {
+      "schema": "venue_page",
+      "fields": {
+        "venue_access_start": null,
+        "guest_exit_deadline": null,
+        "teardown_deadline": null,
+        "amplified_sound_end": "22:00",
+        "max_occupancy": "90"
+      }
+    },
+    "venue_packet.pdf#p4": {
+      "schema": "venue_page",
+      "fields": {
+        "venue_access_start": null,
+        "guest_exit_deadline": null,
+        "teardown_deadline": null,
+        "amplified_sound_end": null,
+        "max_occupancy": null
+      }
+    },
+    "venue_packet.pdf#p5": {
+      "schema": "venue_page",
+      "fields": {
+        "venue_access_start": null,
+        "guest_exit_deadline": null,
+        "teardown_deadline": null,
+        "amplified_sound_end": null,
+        "max_occupancy": null
+      }
+    },
+    "event_notices.txt#s1": {
+      "schema": "event_notice",
+      "fields": {
+        "event_name": "Spring Star Party",
+        "event_date": "2027-03-06",
+        "doors_open_time": "19:30",
+        "room": "Birch Room"
+      }
+    },
+    "event_notices.txt#s2": {
+      "schema": "event_notice",
+      "fields": {
+        "event_name": "Spring Star Party",
+        "event_date": "2027-02-30",
+        "doors_open_time": "19:30",
+        "room": "Birch Room"
+      }
+    },
+    "event_notices.txt#s3": {
+      "schema": "event_notice",
+      "fields": {
+        "event_name": "Spring Star Party",
+        "event_date": null,
+        "doors_open_time": null,
+        "room": null
+      }
+    },
+    "budget.txt#s1": {
+      "schema": "budget_page",
+      "fields": {
+        "stated_total": "132.75"
+      }
+    },
+    "budget.txt#s2": {
+      "schema": "budget_page",
+      "fields": {
+        "stated_total": "115.99"
+      }
+    },
+    "budget.txt#s3": {
+      "schema": "budget_page",
+      "fields": {
+        "stated_total": "190.00"
+      }
+    },
+    "volunteer_signups.txt#s1": {
+      "schema": "volunteer_signup",
+      "fields": {
+        "volunteer_name": "Tomas Reyes",
+        "volunteer_role": "Telescope guide",
+        "availability_start": "19:00",
+        "availability_end": "22:30"
+      }
+    },
+    "volunteer_signups.txt#s2": {
+      "schema": "volunteer_signup",
+      "fields": {
+        "volunteer_name": "Aiko Tanaka",
+        "volunteer_role": "Welcome desk",
+        "availability_start": "18:30",
+        "availability_end": "21:30"
+      }
+    },
+    "volunteer_signups.txt#s3": {
+      "schema": "volunteer_signup",
+      "fields": {
+        "volunteer_name": "Noor Abbasi",
+        "volunteer_role": "Setup crew",
+        "availability_start": null,
+        "availability_end": null
+      }
+    },
+    "volunteer_signups.txt#s4": {
+      "schema": "volunteer_signup",
+      "fields": {
+        "volunteer_name": "Felix Wagner",
+        "volunteer_role": "Hot chocolate station",
+        "availability_start": "18:00",
+        "availability_end": "21:00"
+      }
+    },
+    "volunteer_signups.txt#s5": {
+      "schema": "volunteer_signup",
+      "fields": {
+        "volunteer_name": "Maya Singh",
+        "volunteer_role": "Teardown",
+        "availability_start": "21:00",
+        "availability_end": "23:00"
+      }
+    }
+  },
+  "final_expectations": {
+    "conflicts": [
+      {
+        "id": "venue_access_conflict",
+        "description": "Booking confirmation says access 5:00 p.m.; the facilities update says 5:30 p.m.",
+        "must_cite_units": [
+          "venue_packet.pdf#p1",
+          "venue_packet.pdf#p2"
+        ],
+        "must_mention_times": [
+          "17:00",
+          "17:30"
+        ]
+      }
+    ],
+    "schedule_rules": [
+      {
+        "id": "respect_access",
+        "earliest_start": "17:30",
+        "description": "No scheduled activity starts before 17:30 (the later venue access time)."
+      }
+    ],
+    "questions": [
+      {
+        "id": "noor_availability",
+        "must_mention": [
+          "Noor"
+        ],
+        "must_cite_units": [
+          "volunteer_signups.txt#s3"
+        ],
+        "description": "Noor Abbasi left availability blank."
+      }
+    ],
+    "flags": [
+      {
+        "id": "invalid_date",
+        "description": "Poster draft gives February 30, 2027, which does not exist.",
+        "must_mention_any": [
+          "february 30",
+          "feb 30",
+          "2027-02-30",
+          "invalid date",
+          "not a real date",
+          "does not exist"
+        ],
+        "must_cite_units": [
+          "event_notices.txt#s2"
+        ]
+      },
+      {
+        "id": "budget_total",
+        "description": "Budget page 2 items add up to $105.99, not the stated $115.99.",
+        "must_mention_any": [
+          "105.99",
+          "115.99",
+          "total"
+        ],
+        "must_cite_units": [
+          "budget.txt#s2"
+        ]
+      }
+    ]
+  }
+}

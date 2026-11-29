@@ -1,0 +1,16 @@
+# keys and the n8n credentials import file: NEVER commit
+secrets/
+*.key
+n8n-credentials*.json
+# your real device addresses (copy config/devices.example.json)
+config/devices.json
+# run records, benchmark results, test leftovers
+runs/
+bench/results/
+tests/logs/
+ocr_body.json
+# Python / editor junk
+__pycache__/
+*.pyc
+.venv*/
+.vscode/

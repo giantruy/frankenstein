@@ -1,0 +1,553 @@
+{
+ "jobs": [
+  {
+   "id": "j1",
+   "unit_id": "email_thread.txt#m1",
+   "task": "Extract the sender, proposed times, other timed activities and open issues from this email.",
+   "capabilities": [
+    "text"
+   ],
+   "output_schema": {
+    "name": "email_message",
+    "fields": [
+     "sender",
+     "setup_start_time",
+     "doors_open_time",
+     "catering_arrival_time",
+     "event_end_time",
+     "program_items",
+     "open_issue"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j2",
+   "unit_id": "email_thread.txt#m2",
+   "task": "Extract the sender and the food arrival time from this email.",
+   "capabilities": [
+    "text"
+   ],
+   "output_schema": {
+    "name": "email_message",
+    "fields": [
+     "sender",
+     "setup_start_time",
+     "doors_open_time",
+     "catering_arrival_time",
+     "event_end_time",
+     "program_items",
+     "open_issue"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j3",
+   "unit_id": "email_thread.txt#m3",
+   "task": "Extract the sender and the doors-open time this email asks for.",
+   "capabilities": [
+    "text"
+   ],
+   "output_schema": {
+    "name": "email_message",
+    "fields": [
+     "sender",
+     "setup_start_time",
+     "doors_open_time",
+     "catering_arrival_time",
+     "event_end_time",
+     "program_items",
+     "open_issue"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j4",
+   "unit_id": "email_thread.txt#m4",
+   "task": "Extract the sender and the doors-open time this email states.",
+   "capabilities": [
+    "text"
+   ],
+   "output_schema": {
+    "name": "email_message",
+    "fields": [
+     "sender",
+     "setup_start_time",
+     "doors_open_time",
+     "catering_arrival_time",
+     "event_end_time",
+     "program_items",
+     "open_issue"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j5",
+   "unit_id": "email_thread.txt#m5",
+   "task": "Extract the sender and any unanswered question or need in this email.",
+   "capabilities": [
+    "text"
+   ],
+   "output_schema": {
+    "name": "email_message",
+    "fields": [
+     "sender",
+     "setup_start_time",
+     "doors_open_time",
+     "catering_arrival_time",
+     "event_end_time",
+     "program_items",
+     "open_issue"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j6",
+   "unit_id": "email_thread.txt#m6",
+   "task": "Extract the sender and the setup time this email proposes.",
+   "capabilities": [
+    "text"
+   ],
+   "output_schema": {
+    "name": "email_message",
+    "fields": [
+     "sender",
+     "setup_start_time",
+     "doors_open_time",
+     "catering_arrival_time",
+     "event_end_time",
+     "program_items",
+     "open_issue"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j7",
+   "unit_id": "email_thread.txt#m7",
+   "task": "Extract the sender and the new pizza arrival time from this email.",
+   "capabilities": [
+    "text"
+   ],
+   "output_schema": {
+    "name": "email_message",
+    "fields": [
+     "sender",
+     "setup_start_time",
+     "doors_open_time",
+     "catering_arrival_time",
+     "event_end_time",
+     "program_items",
+     "open_issue"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j8",
+   "unit_id": "email_thread.txt#m8",
+   "task": "Extract the sender and the sponsor's requested needs as an open issue.",
+   "capabilities": [
+    "text"
+   ],
+   "output_schema": {
+    "name": "email_message",
+    "fields": [
+     "sender",
+     "setup_start_time",
+     "doors_open_time",
+     "catering_arrival_time",
+     "event_end_time",
+     "program_items",
+     "open_issue"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j9",
+   "unit_id": "email_thread.txt#m9",
+   "task": "Extract the sender and the program end time from this email.",
+   "capabilities": [
+    "text"
+   ],
+   "output_schema": {
+    "name": "email_message",
+    "fields": [
+     "sender",
+     "setup_start_time",
+     "doors_open_time",
+     "catering_arrival_time",
+     "event_end_time",
+     "program_items",
+     "open_issue"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j10",
+   "unit_id": "email_thread.txt#m10",
+   "task": "Extract the sender and list each workshop with its start and end time in program_items.",
+   "capabilities": [
+    "text"
+   ],
+   "output_schema": {
+    "name": "email_message",
+    "fields": [
+     "sender",
+     "setup_start_time",
+     "doors_open_time",
+     "catering_arrival_time",
+     "event_end_time",
+     "program_items",
+     "open_issue"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j11",
+   "unit_id": "email_thread.txt#m11",
+   "task": "Extract the sender and the volunteer briefing time and place into program_items.",
+   "capabilities": [
+    "text"
+   ],
+   "output_schema": {
+    "name": "email_message",
+    "fields": [
+     "sender",
+     "setup_start_time",
+     "doors_open_time",
+     "catering_arrival_time",
+     "event_end_time",
+     "program_items",
+     "open_issue"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j12",
+   "unit_id": "email_thread.txt#m12",
+   "task": "Extract the sender and the setup, pizza, doors and end times from this summary.",
+   "capabilities": [
+    "text"
+   ],
+   "output_schema": {
+    "name": "email_message",
+    "fields": [
+     "sender",
+     "setup_start_time",
+     "doors_open_time",
+     "catering_arrival_time",
+     "event_end_time",
+     "program_items",
+     "open_issue"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j13",
+   "unit_id": "venue_rules.pdf#p1",
+   "task": "Extract access time, guest exit deadline, teardown deadline and other rules from this booking page.",
+   "capabilities": [
+    "text"
+   ],
+   "output_schema": {
+    "name": "venue_page",
+    "fields": [
+     "venue_access_start",
+     "guest_exit_deadline",
+     "teardown_deadline",
+     "amplified_sound_end",
+     "max_occupancy",
+     "other_rules"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j14",
+   "unit_id": "venue_rules.pdf#p2",
+   "task": "Extract the sound cutoff, maximum occupancy and all other room rules from this page.",
+   "capabilities": [
+    "text"
+   ],
+   "output_schema": {
+    "name": "venue_page",
+    "fields": [
+     "venue_access_start",
+     "guest_exit_deadline",
+     "teardown_deadline",
+     "amplified_sound_end",
+     "max_occupancy",
+     "other_rules"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j15",
+   "unit_id": "venue_rules.pdf#p3",
+   "task": "Extract the food delivery, food waste and hot plate rules from this page into other_rules.",
+   "capabilities": [
+    "text"
+   ],
+   "output_schema": {
+    "name": "venue_page",
+    "fields": [
+     "venue_access_start",
+     "guest_exit_deadline",
+     "teardown_deadline",
+     "amplified_sound_end",
+     "max_occupancy",
+     "other_rules"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j16",
+   "unit_id": "venue_rules.pdf#p4",
+   "task": "Extract the insurance requirement and its deadline, plus contacts, into other_rules.",
+   "capabilities": [
+    "text"
+   ],
+   "output_schema": {
+    "name": "venue_page",
+    "fields": [
+     "venue_access_start",
+     "guest_exit_deadline",
+     "teardown_deadline",
+     "amplified_sound_end",
+     "max_occupancy",
+     "other_rules"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j17",
+   "unit_id": "volunteer_form_01.png",
+   "task": "Read the handwritten name, role, available-from and available-until times on this form.",
+   "capabilities": [
+    "image"
+   ],
+   "output_schema": {
+    "name": "volunteer_form",
+    "fields": [
+     "volunteer_name",
+     "volunteer_role",
+     "availability_start",
+     "availability_end"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j18",
+   "unit_id": "volunteer_form_02.png",
+   "task": "Read the handwritten name, role, available-from and available-until times on this form.",
+   "capabilities": [
+    "image"
+   ],
+   "output_schema": {
+    "name": "volunteer_form",
+    "fields": [
+     "volunteer_name",
+     "volunteer_role",
+     "availability_start",
+     "availability_end"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j19",
+   "unit_id": "volunteer_form_03.png",
+   "task": "Read the handwritten name, role, available-from and available-until times on this form.",
+   "capabilities": [
+    "image"
+   ],
+   "output_schema": {
+    "name": "volunteer_form",
+    "fields": [
+     "volunteer_name",
+     "volunteer_role",
+     "availability_start",
+     "availability_end"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j20",
+   "unit_id": "volunteer_form_04.png",
+   "task": "Read the handwritten name, role, available-from and available-until times on this form.",
+   "capabilities": [
+    "image"
+   ],
+   "output_schema": {
+    "name": "volunteer_form",
+    "fields": [
+     "volunteer_name",
+     "volunteer_role",
+     "availability_start",
+     "availability_end"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j21",
+   "unit_id": "volunteer_form_05.png",
+   "task": "Read the handwritten name, role, available-from and available-until times on this form.",
+   "capabilities": [
+    "image"
+   ],
+   "output_schema": {
+    "name": "volunteer_form",
+    "fields": [
+     "volunteer_name",
+     "volunteer_role",
+     "availability_start",
+     "availability_end"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j22",
+   "unit_id": "volunteer_form_06.png",
+   "task": "Read the handwritten name, role, available-from and available-until times on this form.",
+   "capabilities": [
+    "image"
+   ],
+   "output_schema": {
+    "name": "volunteer_form",
+    "fields": [
+     "volunteer_name",
+     "volunteer_role",
+     "availability_start",
+     "availability_end"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j23",
+   "unit_id": "volunteer_form_07.png",
+   "task": "Read the handwritten name, role, available-from and available-until times on this form.",
+   "capabilities": [
+    "image"
+   ],
+   "output_schema": {
+    "name": "volunteer_form",
+    "fields": [
+     "volunteer_name",
+     "volunteer_role",
+     "availability_start",
+     "availability_end"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j24",
+   "unit_id": "volunteer_form_08.png",
+   "task": "Read the handwritten name, role, available-from and available-until times on this form.",
+   "capabilities": [
+    "image"
+   ],
+   "output_schema": {
+    "name": "volunteer_form",
+    "fields": [
+     "volunteer_name",
+     "volunteer_role",
+     "availability_start",
+     "availability_end"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j25",
+   "unit_id": "volunteer_form_09.png",
+   "task": "Read the handwritten name, role, available-from and available-until times on this form.",
+   "capabilities": [
+    "image"
+   ],
+   "output_schema": {
+    "name": "volunteer_form",
+    "fields": [
+     "volunteer_name",
+     "volunteer_role",
+     "availability_start",
+     "availability_end"
+    ]
+   },
+   "depends_on": []
+  },
+  {
+   "id": "j26",
+   "unit_id": "volunteer_form_10.png",
+   "task": "Read the handwritten name, role, available-from and available-until times on this form.",
+   "capabilities": [
+    "image"
+   ],
+   "output_schema": {
+    "name": "volunteer_form",
+    "fields": [
+     "volunteer_name",
+     "volunteer_role",
+     "availability_start",
+     "availability_end"
+    ]
+   },
+   "depends_on": []
+  }
+ ],
+ "review": {
+  "depends_on": [
+   "j1",
+   "j2",
+   "j3",
+   "j4",
+   "j5",
+   "j6",
+   "j7",
+   "j8",
+   "j9",
+   "j10",
+   "j11",
+   "j12",
+   "j13",
+   "j14",
+   "j15",
+   "j16",
+   "j17",
+   "j18",
+   "j19",
+   "j20",
+   "j21",
+   "j22",
+   "j23",
+   "j24",
+   "j25",
+   "j26"
+  ],
+  "focus": "Resolve superseded times by message date and authority; separate proposals from decisions. Check every time against venue access, food delivery, sound cutoff, guest exit and teardown deadlines (e.g. workshop end vs program end). Check volunteer coverage per slot; flag blank or implausible availability and AM/PM misreads. Check occupancy, insurance deadline (10 days before March 13, 2027), parking/unloading, sponsor table and other unresolved items."
+ },
+ "frozen_meta": {
+  "from_run": "1128-141805-847c",
+  "frozen_at": "2026-11-28 14:18:28",
+  "coordinator": "claude-cli:sonnet",
+  "model": "claude-sonnet-5-5"
+ }
+}
