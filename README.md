@@ -51,7 +51,7 @@ configurable cloud coordinator. The result is an event brief that cites its sour
    └──────────────┘
 ```
 
-Pure Python standard library: no pip installs on the old laptops. A worker needs Python 3.9+ and Ollama.
+Pure Python standard library: no pip installs on the old laptops. A worker needs Python 3.9+ and llama.cpp.
 
 ## How a run works
 
