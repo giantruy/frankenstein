@@ -341,12 +341,17 @@ class DeviceExecutor:
 
     # -- one job
     def execute(self, job: dict) -> dict:
-        kind, cap = job["kind"], job["capability"]
+        kind = job["kind"]
+        # the service that runs it: the job's own capability, or an overflow one when the dispatcher handed this device
+        # another capability's job to run in parallel (Hub.serving_cap); `cap` below is the SERVING capability
+        cap = job["capability"]
+        if cap not in self.services and hasattr(self.hub, "serving_cap"):
+            cap = self.hub.serving_cap(list(self.services), job) or cap
         timeout = float(job.get("deadline_s") or self.cfg.get("job_deadline_s", 300))
         gen = job.get("generation") or {}
         svc = self.services.get(cap)
         if not svc and kind != "reset_warmup":  # calibration jobs ("any") touch every chat service of the device
-            raise DeviceError(f"{self.wid} has no service for capability {cap}")
+            raise DeviceError(f"{self.wid} has no service for capability {job['capability']}")
         if kind in ("extract", "recheck"):
             from .worker import build_messages, clean_output
             messages, schema = build_messages(job, None)

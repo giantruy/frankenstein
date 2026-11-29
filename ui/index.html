@@ -3,98 +3,55 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Frankenstein · job board</title>
+<title>Frankenstein · machine details</title>
 <link rel="stylesheet" href="/ui/board.css">
 </head>
 <body>
-<header class="top">
-  <div class="brand">
-    <span class="bolt" aria-hidden="true">⚡</span>
-    <div>
-      <h1>Frankenstein</h1>
-      <p class="sub">Retired laptops stitched into a small AI cluster</p>
+<div class="page">
+  <header class="top">
+    <a class="brand" href="/">Frankenstein</a>
+    <a class="details" href="/" id="simpleLink">Simple view</a>
+  </header>
+
+  <main>
+    <div class="titlerow">
+      <h1>Machine details</h1>
+      <label class="runpick">Run <select id="runSel"></select></label>
     </div>
-  </div>
-  <div class="cfg" id="cfg"></div>
-  <label class="runpick">Run <select id="runSel"></select></label>
-  <a href="/" style="color:#8d96a3;margin-left:14px">Simple view</a>
-</header>
+    <p class="cfg" id="cfg"></p>
 
-<main>
-  <section class="panel submit" id="submitPanel">
-    <h2>Ask the cluster</h2>
-    <textarea id="question" rows="3" placeholder="Ask anything: a question, a writing task, code, math, an image... Attach files if it needs them.">Create an event schedule that accounts for the venue rules and volunteer availability. Flag anything we still need to decide.</textarea>
-    <div class="row">
-      <input type="file" id="files" multiple accept=".txt,.eml,.md,.pdf,.png,.jpg,.jpeg">
-      <button id="runAsk" class="primary">Ask the cluster</button>
-      <span class="or">· event-brief demos:</span>
-      <button id="runUpload">Event brief from files</button>
-      <button id="runDemo">Scanned-form demo packet</button>
-      <button id="runClub">Club packet (24 pages)</button>
-    </div>
-    <p class="hint"><b>Ask the cluster:</b> Gemma reads your request (and files), splits it into tasks for the devices
-      (information, writing, code, reasoning, image), the devices work in parallel, and Gemma combines their outputs.
-      <b>Event-brief demos:</b> the cited schedule pipeline (extraction, code checks, rechecks) on fictional packets.</p>
-  </section>
+    <section class="block" id="runBlock" hidden>
+      <p class="question" id="question"></p>
+      <ol class="seam" id="seam" aria-label="Progress"></ol>
+      <p class="status" id="status" aria-live="polite"></p>
+    </section>
 
-  <section class="panel stages" id="stages"></section>
+    <section class="block">
+      <div class="head"><h2>Machines</h2><span class="muted" id="machNote"></span></div>
+      <div class="machines" id="machines"></div>
+    </section>
 
-  <section class="panel">
-    <div class="panel-head"><h2>Machines</h2><span class="muted" id="machNote"></span></div>
-    <div class="machines" id="machines"></div>
-  </section>
+    <section class="block" id="timelineBlock" hidden>
+      <div class="head"><h2>Timeline</h2><span class="muted" id="overlap"></span></div>
+      <div id="timeline" class="timeline"></div>
+      <div class="legend">
+        <span><i class="sw task"></i>model job</span><span><i class="sw ocr"></i>OCR</span>
+        <span><i class="sw recheck"></i>recheck</span><span><i class="sw coord"></i>Gemma</span>
+        <span><i class="sw lost"></i>lost / cancelled attempt</span><span><i class="sw ovl"></i>2+ machines busy at once</span>
+      </div>
+    </section>
 
-  <section class="panel">
-    <div class="panel-head"><h2>Timeline</h2><span id="overlap" class="overlap"></span></div>
-    <div id="timeline" class="timeline"></div>
-    <div class="legend">
-      <span><i class="sw text"></i>text extraction</span><span><i class="sw image"></i>scanned page OCR</span>
-      <span><i class="sw recheck"></i>coordinator recheck</span><span><i class="sw coord"></i>cloud coordinator call</span>
-      <span><i class="sw illus"></i>optional illustration</span>
-      <span><i class="sw lost"></i>lost / cancelled attempt</span><span><i class="sw ovl"></i>2+ laptops busy at once</span>
-    </div>
-  </section>
-
-  <div class="two">
-    <section class="panel">
-      <h2>Jobs</h2>
+    <section class="block" id="jobsBlock" hidden>
+      <div class="head"><h2>Jobs</h2></div>
       <div class="tablewrap"><table class="jobs" id="jobs"></table></div>
     </section>
-    <section class="panel">
-      <h2>Coordinator rechecks</h2>
-      <div id="rechecks" class="rechecks"></div>
-    </section>
-  </div>
 
-  <section class="panel">
-    <h2>Code checks → escalations to the coordinator</h2>
-    <div id="escalations" class="escalations"></div>
-  </section>
-
-  <section class="panel answer" id="answer"></section>
-
-  <section class="panel">
-    <h2>Findings <span class="muted">click any row to open its source</span></h2>
-    <div id="findings" class="findings"></div>
-  </section>
-
-  <section class="panel">
-    <h2>Event log</h2>
-    <div id="events" class="events"></div>
-  </section>
-</main>
-
-<dialog id="viewer">
-  <div class="vhead">
-    <h3 id="vTitle"></h3>
-    <button id="vClose" aria-label="Close">✕</button>
-  </div>
-  <div class="vbody">
-    <div class="vsrc" id="vSrc"></div>
-    <aside class="vmeta" id="vMeta"></aside>
-  </div>
-</dialog>
-
+    <details class="block log" id="logBlock" hidden>
+      <summary>Event log</summary>
+      <div id="events" class="events"></div>
+    </details>
+  </main>
+</div>
 <script src="/ui/board.js"></script>
 </body>
 </html>

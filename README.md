@@ -197,7 +197,7 @@ phone hotspot or a travel router. On laptop A, run this once in an *admin* Power
 ```powershell
 New-NetFirewallRule -DisplayName "Frankenstein dispatcher" -Direction Inbound -Protocol TCP -LocalPort 8700 -Action Allow -Profile Private
 ```
-Then check from laptop B: `curl http://<laptop-A-ip>:8700/api/packets`.
+Then check from laptop B: `curl http://<laptop-A-ip>:8700/api/state`.
 
 ### Configuration (`frankenstein.config.json`)
 | key | default | notes |

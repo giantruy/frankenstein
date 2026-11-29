@@ -16,7 +16,7 @@ Windows-ARM64 build for Node 26, and n8n supports Node 20–24.
 |---|---|
 | PP-OCRv6 OCR service (REAL) | `services/ocr_server.py`: bearer-protected (401 without a key), 19 text boxes in about 0.21 s per demo form, reached through the relay |
 | Device layer: authentication, concurrency, deadlines, retries, failure | `py tests/test_devices.py` 15/15: config with secrets rejected; requests without a key get 401; 6 jobs split across 2 devices that overlap in time but run one job at a time per device; a job past its deadline is re-queued; a device killed mid-batch is marked offline and its job finishes on the other device without using up an attempt; findings committed once |
-| n8n workflows (files) | `tools/build_n8n.py` writes three importable workflows: no dangling links, no secrets in the exports, every Code node parses. The device router rejects unknown devices and paths outside the allow-list. The plan check (`n8n/plan_check.js`, run with Node) catches unknown units, bad capabilities, unknown schemas, empty tasks and cycles |
+| n8n workflows (files) | `tools/build_n8n.py` writes one importable workflow, `n8n/frankenstein.json`, with the device-call, Gemma and run webhooks: no dangling links, no secrets in the exports, every Code node parses. The device router rejects unknown devices and paths outside the allow-list. The plan check (`n8n/plan_check.js`, run with Node) catches unknown units, bad capabilities, unknown schemas, empty tasks and cycles |
 | Dispatcher ↔ n8n protocol | Exercised against the **n8n emulator** (`tools/n8n_emulator.py`: same webhooks, same header-auth, same routing and plan check): **not n8n itself** |
 | End-to-end demo through the emulated n8n webhook | Run `1128-185840-ca8c`, scanned-form demo packet: 22 jobs on 5 test devices (3 OCR on the real service, 9 extractions and 9 summaries on Ollama stand-ins, 1 MiniLM retrieval on a stub). Process overlap 69.6 s; **physical overlap 0 s**, because only one real device is in the test. The n8n plan check rejected four invented jobs from the stand-in coordinator. The **stand-in** coordinator (Qwen2.5-1.5B via Ollama, *not* Gemma) could not produce a valid review or brief, so the labelled rule-based fallback ran: 4/6 brief checks. This says nothing about Gemma |
 | Smoke-test harness | `tools/smoke_test.py` on the test rig: OCR **REAL PASS**. Text, summarize, check, embed, image and the coordinator path PASS on **stand-ins or simulated** devices. Coder correctly FAILS on its simulated stub (canned code fails the unit tests). Every endpoint refused a request without a key |
@@ -40,6 +40,14 @@ Bugs found and fixed while testing:
   - OCR read 19 boxes in 0.21 s.
   - Both refuse requests without a key (401).
 - **Watch:** Gemma generated about 15 tok/s, and a 5-token reply came back empty (token limit reached), which suggests thinking tokens. If the plan, review or brief are slow or empty, add `--reasoning-budget 0`.
+
+### Combined n8n workflow (2026-11-29, main laptop)
+- The three workflows are now **one**, "Frankenstein" (`n8n/frankenstein.json`), with the device-call, gemma and run webhooks. The old split workflows are kept in n8n but unpublished.
+- Device addresses moved to the `10.82.x.x` campus network (`config/devices.json`). win10-sd serves images on **8080**, not 8060.
+- Node credentials come from `config/n8n_auth.json` (ids and names only, no secrets), matching what works live. Most chat services use the hand-made "Bearer Auth account N" credentials, not the OpenAI credentials from `make_keys.py`.
+- `tools/smoke_test.py` through n8n: **6/8 PASS, all REAL**. Gemma, qwen, lfm-instruct, coder (it answers, but its code fails the unit tests), OCR and SD-Turbo pass, and each refuses requests without a key.
+  - **pi5/minilm:** the bearer key is accepted, but port 8081 returns 404 for `/v1/embeddings`. That port is not running `services/embed_server.py`.
+  - **win10-think:** 10.82.235.141:8080 is not reachable.
 
 ### Still needs live verification
 1. **n8n itself:** importing the credentials and the three workflows, activating them, and running them on the main laptop (Node 22/24 or Docker).

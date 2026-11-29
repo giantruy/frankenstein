@@ -1,4 +1,4 @@
-// Plan structure check that runs INSIDE n8n (Code node of the "Frankenstein · Gemma" workflow) on every plan Gemma
+// Plan structure check that runs INSIDE n8n ("Check plan structure" Code node, Gemma branch of the "Frankenstein" workflow) on every plan Gemma
 // returns, before the dispatcher sees it. tools/build_n8n.py inlines this file; tools/n8n_emulator.py runs it with node.
 // The dispatcher validates the plan again (field catalog, auto-repairs); errors from both go back to Gemma for repair.
 function checkPlan(plan, ctx) {
@@ -42,7 +42,10 @@ function checkPlan(plan, ctx) {
 // General mode (any question): tasks for capable devices, built by Gemma in the "plan_general" stage.
 function checkGeneralPlan(plan, ctx) {
   const errors = [];
-  if (!plan || !Array.isArray(plan.tasks) || plan.tasks.length === 0) return ['plan.tasks must be a non-empty array'];
+  if (!plan || !Array.isArray(plan.tasks)) return ['plan.tasks must be an array'];
+  // no tasks is fine when a scanned image is attached: its OCR text goes straight to Gemma for the answer
+  const hasScan = (ctx.units || []).some(u => u.kind === 'image');
+  if (plan.tasks.length === 0 && !hasScan) return ['plan.tasks must be a non-empty array'];
   if (plan.tasks.length > 8) errors.push('too many tasks (max 8)');
   const caps = new Set(ctx.capabilities || []);
   const units = new Set((ctx.units || []).map(u => u.unit_id));

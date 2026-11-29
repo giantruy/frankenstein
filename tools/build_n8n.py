@@ -2,8 +2,11 @@
 
   py tools/build_n8n.py [--devices config/devices.json] [--dispatcher http://127.0.0.1:8700]
 
-Writes n8n/frankenstein-device-call.json, n8n/frankenstein-gemma.json, n8n/frankenstein-run.json.
-Import on the main laptop:  n8n import:workflow --separate --input=n8n/   (then activate the three workflows)
+Writes ONE workflow, n8n/frankenstein.json ("Frankenstein"), with three webhook triggers side by side:
+  device call  POST /webhook/frankenstein/device-call
+  Gemma        POST /webhook/frankenstein/gemma
+  run          POST /webhook/frankenstein/run
+Import on the main laptop:  .\scripts\setup_main.ps1 -WorkflowsOnly   (imports and activates it)
 
 Security model
 - Every webhook requires the header X-Frankenstein-Key (credential "Frankenstein dispatcher webhook").
@@ -62,17 +65,31 @@ def webhook(wf, path, x=0, y=300):
             "position": [x, y], "webhookId": nid(wf, "webhookId"), "credentials": cred("webhook")}
 
 
-def http_node(wf, name, url, body_expr, cred_name, x, y, method="POST", timeout_expr="={{ $json.timeout_ms }}"):
+AUTH: dict = {}  # "device/service" -> {"type", "id", "name"}: n8n credential overrides from config/n8n_auth.json
+
+
+def service_auth(d, s):
+    """How a service's HTTP node authenticates: the override in config/n8n_auth.json if any (a generic
+    httpHeaderAuth / httpBearerAuth credential already in n8n), else the device's OpenAI credential from make_keys.py."""
+    ov = AUTH.get(f"{d['id']}/{s['name']}")
+    if ov:
+        return {"params": {"authentication": "genericCredentialType", "genericAuthType": ov["type"]},
+                "credentials": {ov["type"]: {"id": ov["id"], "name": ov["name"]}}}
+    return {"params": {"authentication": "predefinedCredentialType", "nodeCredentialType": "openAiApi"},
+            "credentials": cred(d["id"])}
+
+
+def http_node(wf, name, url, body_expr, auth, x, y, method="POST", timeout_expr="={{ $json.timeout_ms }}"):
     p = {"method": method, "url": url, "options": {"timeout": timeout_expr,
                                                    "response": {"response": {"fullResponse": True, "neverError": True}}}}
-    if cred_name:  # n8n's predefined OpenAI credential: adds Authorization: Bearer <API key>
-        p.update(authentication="predefinedCredentialType", nodeCredentialType="openAiApi")
+    if auth:
+        p.update(auth["params"])
     if body_expr:
         p.update(sendBody=True, specifyBody="json", jsonBody=body_expr)
     n = {"parameters": p, "id": nid(wf, name), "name": name, "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2,
          "position": [x, y]}
-    if cred_name:
-        n["credentials"] = cred(cred_name)
+    if auth:
+        n["credentials"] = auth["credentials"]
     return n
 
 
@@ -123,7 +140,7 @@ def device_call(cfg):
     for i, (d, s) in enumerate(targets):
         name = f"Call {d['id']} / {s['name']}"
         url = f"={base_url(d, s)}{{{{ $json.path }}}}"
-        nodes.append(http_node(wf, name, url, "={{ JSON.stringify($json.body) }}", d["id"], 700, 80 + i * 110))
+        nodes.append(http_node(wf, name, url, "={{ JSON.stringify($json.body) }}", service_auth(d, s), 700, 80 + i * 110))
         link(conns, "Pick device", name, out=i)
         link(conns, name, "Respond")
     nodes.append(respond(wf, "Respond", "={{ JSON.stringify({ status: $json.statusCode, body: $json.body }) }}", 980, 300))
@@ -150,7 +167,8 @@ def gemma(cfg):
           "return [{ json: { status: res.statusCode, body: res.body, validation } }];")
     url = f"={base_url(main, svc)}/v1/chat/completions"
     nodes = [webhook(wf, "frankenstein/gemma"),
-             http_node(wf, "Gemma (llama-server)", url, "={{ JSON.stringify($json.body.request) }}", main["id"], 240, 300,
+             http_node(wf, "Gemma (llama-server)", url, "={{ JSON.stringify($json.body.request) }}", service_auth(main, svc),
+                       240, 300,
                        timeout_expr="={{ Math.min(Number($json.body.timeout_ms) || 300000, 900000) }}"),
              code_node(wf, "Check plan structure", js, 480, 300),
              respond(wf, "Respond", "={{ JSON.stringify($json) }}", 720, 300)]
@@ -209,21 +227,62 @@ def run_wf(cfg, dispatcher):
             "active": False, "pinData": {}, "meta": {"generatedBy": "tools/build_n8n.py"}}
 
 
+# ------------------------------------------------------------------ one workflow holding all three
+def combine(sections):
+    """Merge the three flows into one workflow. Each flow keeps its own trigger; the node names they share
+    ("Webhook", "Respond") get a section suffix, and Code-node references to them are renamed to match."""
+    nodes, conns, y0 = [], {}, 0
+    for label, wf in sections:
+        names = {n["name"] for n in wf["nodes"]}
+        ren = {k: f"{k} · {label}" for k in ("Webhook", "Respond") if k in names}
+        r = lambda name: ren.get(name, name)  # noqa: E731
+        ys = [n["position"][1] for n in wf["nodes"]]
+        shift = y0 - min(ys)
+        for n in wf["nodes"]:
+            n = json.loads(json.dumps(n))
+            n["name"] = r(n["name"])
+            n["position"] = [n["position"][0], n["position"][1] + shift]
+            js = n["parameters"].get("jsCode")
+            if js:
+                for old, new in ren.items():
+                    js = js.replace(f"$('{old}')", f"$('{new}')")
+                n["parameters"]["jsCode"] = js
+            nodes.append(n)
+        for src, outs in wf["connections"].items():
+            conns[r(src)] = {"main": [[dict(c, node=r(c["node"])) for c in out] for out in outs["main"]]}
+        y0 += max(ys) - min(ys) + 260
+    clash = len(nodes) - len({n["name"] for n in nodes})
+    if clash:
+        raise SystemExit(f"combined workflow has {clash} duplicate node name(s)")
+    return {"name": "Frankenstein", "nodes": nodes, "connections": conns, "settings": SETTINGS,
+            "active": False, "pinData": {}, "meta": {"generatedBy": "tools/build_n8n.py"}}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--devices", default=os.path.join(ROOT, "config", "devices.json"))
     ap.add_argument("--dispatcher", default="http://127.0.0.1:8700")
+    ap.add_argument("--auth", default=os.path.join(ROOT, "config", "n8n_auth.json"),
+                    help="optional per-service n8n credential map (no secrets)")
     a = ap.parse_args()
     if not os.path.exists(a.devices):
         a.devices = os.path.join(ROOT, "config", "devices.example.json")
     cfg = json.load(open(a.devices, encoding="utf-8"))
+    if os.path.exists(a.auth):
+        AUTH.update({k: v for k, v in json.load(open(a.auth, encoding="utf-8")).items() if not k.startswith("_")})
+        print(f"credentials: {len(AUTH)} service(s) from {os.path.relpath(a.auth, ROOT)}, others use the OpenAI credentials")
     os.makedirs(os.path.join(ROOT, "n8n"), exist_ok=True)
-    for fname, wf in (("frankenstein-device-call.json", device_call(cfg)), ("frankenstein-gemma.json", gemma(cfg)),
-                      ("frankenstein-run.json", run_wf(cfg, a.dispatcher))):
-        wf["id"] = cred_id("wf-" + fname)
-        with open(os.path.join(ROOT, "n8n", fname), "w", encoding="utf-8") as f:
-            json.dump(wf, f, indent=1)
-        print(f"wrote n8n/{fname} ({len(wf['nodes'])} nodes)")
+    wf = combine([("device call", device_call(cfg)), ("Gemma", gemma(cfg)), ("run", run_wf(cfg, a.dispatcher))])
+    fname = "frankenstein.json"
+    wf["id"] = cred_id("wf-" + fname)
+    with open(os.path.join(ROOT, "n8n", fname), "w", encoding="utf-8") as f:
+        json.dump(wf, f, indent=1)
+    print(f"wrote n8n/{fname} ({len(wf['nodes'])} nodes, 3 webhooks)")
+    for old in ("frankenstein-device-call.json", "frankenstein-gemma.json", "frankenstein-run.json"):
+        p = os.path.join(ROOT, "n8n", old)
+        if os.path.exists(p):  # superseded by the single workflow; setup_main.ps1 must not import them too
+            os.remove(p)
+            print(f"removed old n8n/{old}")
     print(f"from {os.path.relpath(a.devices, ROOT)}")
 
 

@@ -4,7 +4,9 @@
 # Always bound to 127.0.0.1 (only n8n on this laptop calls it) and ALWAYS with the key from secrets\main.key
 # (n8n credential "Frankenstein main"): without --api-key-file, llama-server answers anyone.
 # The laptop has about 6 GB free: E2B at Q4 is about 3.2-3.4 GB. If RAM gets tight with n8n running, use -Ctx 8192.
-param([string]$Model = "", [string]$Hf = "", [string]$Server = "", [int]$Ctx = 12288, [int]$Port = 8090)
+# CPU only by default (-ngl 0 --device none): on the main laptop, llama-server exits silently while loading the model
+# if it tries a GPU backend. Pass -Gpu to let llama.cpp pick a device instead.
+param([string]$Model = "", [string]$Hf = "", [string]$Server = "", [int]$Ctx = 12288, [int]$Port = 8090, [switch]$Gpu)
 Set-Location (Split-Path $PSScriptRoot -Parent)
 if (-not $Model -and -not $Hf) { Write-Error "give -Model <path to .gguf> or -Hf <repo:quant>, e.g. -Hf ggml-org/gemma-4-E2B-it-GGUF:Q4_0"; exit 1 }
 if ($Model -and -not (Test-Path $Model)) { Write-Error "model file not found: $Model"; exit 1 }
@@ -15,5 +17,7 @@ if (-not $Server) {
     $Server = $cmd.Source
 }
 $src = if ($Model) { @("-m", $Model) } else { @("-hf", $Hf) }
-Write-Host "Gemma on http://127.0.0.1:$Port  (key REQUIRED, from secrets\main.key; context $Ctx)"
-& $Server @src --host 127.0.0.1 --port $Port --api-key-file secrets\main.key -c $Ctx --jinja
+$dev = if ($Gpu) { @() } else { @("-ngl", "0", "--device", "none") }
+$mode = if ($Gpu) { "GPU allowed" } else { "CPU only" }
+Write-Host "Gemma on http://127.0.0.1:$Port  (key REQUIRED, from secrets\main.key; context $Ctx; $mode)"
+& $Server @src --host 127.0.0.1 --port $Port --api-key-file secrets\main.key -c $Ctx --jinja @dev

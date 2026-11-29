@@ -44,7 +44,6 @@ function drawFiles() {
 const readFile = (f) => new Promise((res) => { const rd = new FileReader(); rd.onload = () => res({ name: f.name, data_b64: rd.result.split(",")[1] }); rd.readAsDataURL(f); });
 
 // ---------------------------------------------------------------- ask
-document.querySelectorAll(".example").forEach((b) => b.onclick = () => { $("q").value = b.textContent; $("q").focus(); });
 $("q").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("askForm").requestSubmit(); });
 $("askForm").onsubmit = async (e) => {
   e.preventDefault();
@@ -66,7 +65,7 @@ $("askForm").onsubmit = async (e) => {
   }
 };
 const resetButton = () => { $("askBtn").disabled = false; $("askBtn").textContent = "Ask"; };
-const showRun = () => { $("run").hidden = false; $("examples").hidden = true; };
+const showRun = () => { $("run").hidden = false; };
 
 // ---------------------------------------------------------------- follow a run
 function follow() {

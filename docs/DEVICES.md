@@ -88,8 +88,9 @@ Allow each port through the device's firewall for the main laptop's address only
    [`gemma-4-E2B-it-Q4_K_M.gguf`](https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/blob/main/gemma-4-E2B-it-Q4_K_M.gguf),
    or `llama-server -hf <repo>:Q4_K_M` if the laptop already has it cached.
    ```powershell
-   llama-server.exe -m gemma-4-E2B-it-Q4_K_M.gguf --host 127.0.0.1 --port 8090 --api-key-file secrets\main.key -c 12288 --jinja
+   llama-server.exe -m gemma-4-E2B-it-Q4_K_M.gguf --host 127.0.0.1 --port 8090 --api-key-file secrets\main.key -c 12288 --jinja -ngl 0 --device none
    ```
+   `-ngl 0 --device none` keeps it on the CPU. Without them, llama-server exits silently while loading the model on this laptop.
    Check RAM after a full run (Task Manager). If the laptop goes past its 25 GB limit, drop to `-c 8192`.
 2. **n8n.** It needs Node 20–24 LTS (not Node 26), or use Docker. Install it with:
    ```powershell
@@ -104,13 +105,13 @@ Allow each port through the device's firewall for the main laptop's address only
    py tools\build_n8n.py
    ```
    ```powershell
-   n8n import:workflow --separate --input=n8n
+   n8n import:workflow --input=n8n\frankenstein.json
    ```
    Start n8n without saving successful executions, so prompts don't fill its database:
    ```powershell
    $env:EXECUTIONS_DATA_SAVE_ON_SUCCESS = "none"; n8n start
    ```
-   In the n8n editor, open the three "Frankenstein ·" workflows. Confirm each node shows its credential, then **activate** them.
+   In the n8n editor, open the **Frankenstein** workflow (all three webhooks: device-call, gemma, run). Confirm each node shows its credential, then **activate** it. If the older split "Frankenstein ·" workflows are still active, deactivate them first: they use the same webhook paths.
 3. **Dispatcher and job board:**
    ```powershell
    .\scripts\start_main.ps1

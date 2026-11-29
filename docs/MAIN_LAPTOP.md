@@ -21,7 +21,7 @@ n8n must be installed already (`n8n --version` works). Stop n8n if it is running
 The script:
 - checks Node, n8n, Python and the files;
 - imports the device keys into n8n's encrypted store, then deletes `n8n-credentials.json`;
-- imports and activates the three "Frankenstein ·" workflows.
+- imports and activates the **Frankenstein** workflow (one workflow with the device-call, Gemma and run webhooks), and unpublishes the older split "Frankenstein ·" workflows if they exist.
 
 If it reports something MISSING, it prints how to fix it.
 
@@ -42,7 +42,7 @@ Start n8n in its own window, and leave it open:
 ```powershell
 $env:EXECUTIONS_DATA_SAVE_ON_SUCCESS = "none"; $env:N8N_SECURE_COOKIE = "false"; n8n start
 ```
-Open http://localhost:5678 and check that the three **Frankenstein ·** workflows show **Active**. In "Frankenstein · device call", click two or three HTTP nodes: each should show an OpenAI credential such as "Frankenstein win11-ocr · OpenAI API". If one is blank, choose it from the list and save.
+Open http://localhost:5678 and check that the **Frankenstein** workflow shows **Active**. In it, click two or three "Call …" HTTP nodes: each should show an OpenAI credential such as "Frankenstein win11-ocr · OpenAI API". If one is blank, choose it from the list and save.
 
 ## 5. Dispatcher and job board
 In its own window, and leave it open:

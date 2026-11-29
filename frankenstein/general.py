@@ -60,20 +60,33 @@ COMBINE_SCHEMA = {
 }
 
 
+def _preview(u: dict) -> str:
+    if u["kind"] == "image":  # OCR runs on the OCR device as soon as the run starts; its text is here when ready
+        return (u.get("text") or "(OCR still running)")[:600]
+    return (u.get("preview") or "")[:200]
+
+
 def plan_prompt(question: str, inventory: list[dict], caps: list[str]) -> str:
-    inv = [{"unit_id": u["unit_id"], "kind": "scanned image (OCR first)" if u["kind"] == "image" else "text",
-            "preview": (u.get("preview") or "")[:200]} for u in inventory]
-    capl = "\n".join(f"- {c}: {CAP_HELP[c]}" for c in caps)
+    inv = [{"unit_id": u["unit_id"],
+            "kind": "scanned image, already OCR'd by the OCR device (OCR text below)" if u["kind"] == "image" else "text",
+            "preview": _preview(u)} for u in inventory]
+    capl = "\n".join(f"- {c}: {CAP_HELP[c]}" for c in caps) or "(none online)"
     return (f"USER REQUEST:\n{question}\n\nATTACHED FILES (one unit per page / message / image):\n"
             f"{json.dumps(inv, indent=1) if inv else '(none)'}\n\n"
             f"DEVICES AVAILABLE (capability: what its small model is good at):\n{capl}\n\n"
             "Plan how the cluster answers the request:\n"
-            "- tasks: as FEW as needed (1-6). Each is done by ONE small model (1-1.5B parameters), so make each "
+            "- tasks: as FEW as needed (0-6). Each is done by ONE small model (1-1.5B parameters), so make each "
             "instruction short, specific and self-contained. Task ids t1, t2, ...\n"
-            "- capability: only from the list above. Prefer independent tasks (they run in parallel on different devices).\n"
+            "- Scanned images are read by the OCR device, not by a task: you get their full OCR text when you write the "
+            "final answer. NEVER plan a task only to read, transcribe or say what an image says. If the request is only "
+            "that, return tasks: [].\n"
+            "- capability: only from the list above.\n"
+            "- PARALLEL BY DEFAULT: tasks run at the same time on different devices. depends_on makes a task WAIT, so use "
+            "it ONLY when the task cannot even start without that task's output (e.g. an image that must show a number "
+            "another task computes). Do not chain tasks just because they are about the same topic; give each task the "
+            "facts it needs in its own instruction instead.\n"
             "- unit_ids: FILE ids only (exact ids from the list above), or []. Never put a task id here.\n"
-            "- depends_on: task ids whose OUTPUT this task needs as input (e.g. writing that uses facts found by an "
-            "information task). No cycles.\n"
+            "- depends_on: task ids whose OUTPUT this task needs as input, usually []. No cycles.\n"
             "- combine: one sentence on how you will merge the results into the final answer.")
 
 
@@ -81,7 +94,7 @@ def validate_plan(obj: dict, inventory: list[dict], caps: list[str]):
     errs = []
     units = {u["unit_id"] for u in inventory}
     tasks = obj.get("tasks") or []
-    if not tasks:
+    if not tasks and not any(u["kind"] == "image" for u in inventory):  # no tasks is fine when OCR text answers it
         errs.append("plan has no tasks")
     if len(tasks) > 8:
         errs.append("too many tasks (max 8)")
@@ -123,7 +136,40 @@ def validate_plan(obj: dict, inventory: list[dict], caps: list[str]):
     return errs, obj
 
 
-def combine_prompt(question: str, plan: dict, results: dict) -> str:
+def drop_scan_reading(plan: dict, inventory: list[dict]) -> list[str]:
+    """Enforce "OCR goes straight to the OCR device, not to a text model": an information task that would only read
+    scanned images is removed (Gemma gets the OCR text itself when it answers). Tasks that depended on it read those
+    scans' OCR text directly instead. Returns the removed task ids."""
+    scans = {u["unit_id"] for u in inventory if u["kind"] == "image"}
+    if not scans:
+        return []
+    only_scans = all(u["kind"] == "image" for u in inventory)
+    dropped = {}
+    for t in plan.get("tasks") or []:
+        units = set(t.get("unit_ids") or [])
+        if t.get("capability") == "information" and not t.get("depends_on") and (
+                (units and units <= scans) or (not units and only_scans)):
+            dropped[t["id"]] = sorted(units or scans)
+    if not dropped:
+        return []
+    plan["tasks"] = [t for t in plan["tasks"] if t["id"] not in dropped]
+    for t in plan["tasks"]:
+        for d in [d for d in t.get("depends_on") or [] if d in dropped]:
+            t["depends_on"].remove(d)
+            t["unit_ids"] = list(dict.fromkeys(list(t.get("unit_ids") or []) + dropped[d]))
+    plan.setdefault("auto_repairs", []).append(
+        f"removed {sorted(dropped)}: reading a scan is OCR's job; its text goes to Gemma and to dependent tasks directly")
+    return sorted(dropped)
+
+
+def _ocr_block(ocr_texts) -> str:
+    if not ocr_texts:
+        return ""
+    rows = [{"file": uid, "ocr_text": (t or "(OCR returned no text)")[:4000]} for uid, t in ocr_texts]
+    return f"OCR TEXT OF THE SCANNED FILES (PP-OCRv6 on the OCR device):\n{json.dumps(rows, indent=1)}\n\n"
+
+
+def combine_prompt(question: str, plan: dict, results: dict, ocr_texts=None) -> str:
     rows = []
     for t in plan["tasks"]:
         r = results.get(t["id"]) or {}
@@ -136,8 +182,10 @@ def combine_prompt(question: str, plan: dict, results: dict) -> str:
         rows.append({"task": t["id"], "capability": t["capability"], "device": r.get("device"), "model": r.get("model"),
                      "instruction": t["instruction"], "output": out})
     return (f"USER REQUEST:\n{question}\n\nYOUR PLAN: {plan.get('summary', '')}\nCOMBINE: {plan.get('combine', '')}\n\n"
-            f"RESULTS FROM THE CLUSTER (each task ran on the device named):\n{json.dumps(rows, indent=1)}\n\n"
+            + _ocr_block(ocr_texts) +
+            f"RESULTS FROM THE CLUSTER (each task ran on the device named):\n{json.dumps(rows, indent=1) if rows else '(no tasks)'}\n\n"
             "Write the final answer for the user:\n"
+            "- If the user asked what a scanned file says, answer from its OCR text above (clean up obvious OCR slips).\n"
             "- answer: complete and well organized (markdown allowed), covering EVERY part of the request. Use the task "
             "outputs; correct obvious mistakes of the small models instead of copying them; keep facts traceable by naming "
             "the FILE they came from (e.g. venue_rules.pdf). Never mention task ids like t1 or t2: the user never sees them.\n"
@@ -203,13 +251,13 @@ def rules_plan(question: str, inventory: list[dict], caps: list[str]) -> dict:
     if "writing" in caps:
         tasks.append({"id": f"t{len(tasks) + 1}", "capability": "writing", "instruction": f"Answer: {question[:300]}",
                       "unit_ids": [], "depends_on": [t["id"] for t in tasks if t["capability"] == "information"]})
-    if not tasks:
+    if not tasks and caps and not any(u["kind"] == "image" for u in inventory):
         tasks.append({"id": "t1", "capability": caps[0], "instruction": question[:300], "unit_ids": [], "depends_on": []})
     return {"summary": "offline-rules plan (test mode, not Gemma)", "tasks": tasks, "combine": "concatenate the outputs"}
 
 
-def rules_combine(plan: dict, results: dict) -> dict:
-    parts = []
+def rules_combine(plan: dict, results: dict, ocr_texts=None) -> dict:
+    parts = [f"### OCR of {uid}\n{t or '(no text)'}" for uid, t in (ocr_texts or [])]
     for t in plan["tasks"]:
         r = results.get(t["id"]) or {}
         body = "(image)" if r.get("image_url") else (r.get("text") or f"(failed: {r.get('error')})")

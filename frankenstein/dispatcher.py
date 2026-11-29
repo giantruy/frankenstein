@@ -30,6 +30,11 @@ RUNS_DIR = os.path.join(ROOT, "runs")
 UI_DIR = os.path.join(ROOT, "ui")
 PACKETS_DIR = os.path.join(ROOT, "packets")
 TERMINAL = ("done", "failed")
+# Parallel overflow: when no device of a job's own capability is free, an idle device whose chat model can do the same
+# kind of work takes it (in this order), so independent jobs run side by side instead of queueing on one device.
+# Override with dispatcher.overflow in the config ({} turns it off). OCR, images and embeddings never overflow.
+DEFAULT_OVERFLOW = {"text": ["summarize", "code", "check"], "summarize": ["text", "code"]}
+OVERFLOW_KINDS = ("extract", "recheck", "task", "summarize")
 
 
 class Hub:
@@ -44,6 +49,8 @@ class Hub:
         self.events = collections.deque(maxlen=800)
         self.seq = 0
         self.provider = make_provider(cfg)
+        ov = cfg.get("dispatcher", {}).get("overflow")
+        self.overflow: dict[str, list[str]] = DEFAULT_OVERFLOW if ov is None else ov
         self.archived: dict[str, dict] = {}  # finished runs from earlier dispatcher sessions (read-only)
         if os.path.isdir(RUNS_DIR):
             for rid in os.listdir(RUNS_DIR):
@@ -194,21 +201,47 @@ class Hub:
         j.setdefault("short", jid)
         j.setdefault("priority", 5)
         j.setdefault("depends_on", [])
-        j.update(state="blocked" if j["depends_on"] else "ready", created=now(), ready_at=now(), attempts=0,
-                 lease=None, history=[], result=None, error=None)
-        j["model"] = j.get("model") or self.cfg["models"].get(j["capability"], "all required models")
+        j.update(created=now(), ready_at=now(), attempts=0, lease=None, history=[], result=None, error=None)
+        j["model"] = j.get("model") or (self.cfg.get("models") or {}).get(j["capability"], "all required models")
         j.setdefault("timeout_s", self._deadline(j["kind"]))  # lease deadline: past it the job is re-queued
         with self.cond:
+            # a prerequisite may already be finished (OCR now starts before planning): only wait for open ones
+            states = [self.jobs[d]["state"] for d in j["depends_on"] if d in self.jobs]
+            failed = [d for d in j["depends_on"] if d in self.jobs and self.jobs[d]["state"] == "failed"]
+            if failed:
+                d = self.jobs[failed[0]]
+                j["state"] = "failed"; j["error"] = f"prerequisite {d['short']} failed: {d.get('error')}"
+            else:
+                j["state"] = "blocked" if any(s != "done" for s in states) else "ready"
             self.jobs[jid] = j
+            if failed:
+                self.event("job", f"{j['short']} failed: {j['error']}", run_id=j.get("run_id"), job_id=jid)
             self.cond.notify_all()
         return j
 
-    def _eligible(self, w: dict, j: dict) -> bool:
-        if j["capability"] != "any" and j["capability"] not in w["capabilities"]:
-            return False
+    def serving_cap(self, caps, j: dict):
+        """The capability (service) of a device with these caps that runs job j: its own, else an overflow
+        capability (see DEFAULT_OVERFLOW), else None."""
+        cap = j["capability"]
+        if cap == "any" or cap in caps:
+            return cap
+        if j["kind"] in OVERFLOW_KINDS and not (j["kind"] == "task" and cap == "illustrate"):
+            return next((c for c in self.overflow.get(cap, []) if c in caps), None)
+        return None
+
+    def _eligible(self, w: dict, j: dict, overflow: bool = False) -> bool:
         if j.get("target_worker") and j["target_worker"] != w["worker_id"]:
             return False
-        return True
+        if j["capability"] == "any" or j["capability"] in w["capabilities"]:
+            return True
+        # overflow only on device executors (they pick the serving model per job); laptop workers run job["capability"]
+        return (overflow and str(w.get("backend", "")).startswith("device")
+                and self.serving_cap(w["capabilities"], j) is not None and not self._native_free(j))
+
+    def _native_free(self, j: dict) -> bool:
+        """Is a device with the job's own capability online, enabled and idle? Then it gets the job, not an overflow."""
+        return any(j["capability"] in o["capabilities"] and o["enabled"] and o["status"] != "offline"
+                   and not o.get("current_job") and not self._machine_busy(o) for o in self.workers.values())
 
     def _machine_busy(self, w: dict) -> bool:
         """One active inference job per physical laptop: a second worker process on the same machine waits."""
@@ -224,16 +257,17 @@ class Hub:
             return None
         ready = sorted((j for j in self.jobs.values() if j["state"] == "ready"),
                        key=lambda j: (j["priority"], j["ready_at"]))
-        for j in ready:
-            if not self._eligible(w, j):
-                continue
-            avoid = j.get("avoid_worker")
-            if avoid == w["worker_id"] and now() - j["ready_at"] < self.cfg["dispatcher"]["recheck_prefers_other_worker_s"]:
-                others = [o for o in self.workers.values() if o["worker_id"] != avoid and o["enabled"]
-                          and o["status"] != "offline" and self._eligible(o, j)]
-                if others:
-                    continue  # give another laptop the chance to cross-check
-            return j
+        for overflow in (False, True):  # the device's own work first; then help with another capability's queue
+            for j in ready:
+                if not self._eligible(w, j, overflow):
+                    continue
+                avoid = j.get("avoid_worker")
+                if avoid == w["worker_id"] and now() - j["ready_at"] < self.cfg["dispatcher"]["recheck_prefers_other_worker_s"]:
+                    others = [o for o in self.workers.values() if o["worker_id"] != avoid and o["enabled"]
+                              and o["status"] != "offline" and self._eligible(o, j, True)]
+                    if others:
+                        continue  # give another laptop the chance to cross-check
+                return j
         return None
 
     def pull(self, wid: str, wait_s: float = 15.0):
@@ -251,18 +285,22 @@ class Hub:
                     j["attempts"] += 1
                     lease = {"id": uuid.uuid4().hex[:12], "worker": wid, "started": now()}
                     j["state"] = "leased"; j["lease"] = lease
+                    scap = self.serving_cap(w["capabilities"], j) or j["capability"]
+                    model = ((w.get("services") or {}).get(scap) or {}).get("model") or j["model"]
                     j["history"].append({"lease": lease["id"], "attempt": j["attempts"], "worker": wid,
                                          "hostname": w.get("hostname"),
                                          "machine_id": w.get("machine_id"), "simulated": bool(w.get("simulated")),
                                          "start": now(), "end": None,
-                                         "outcome": "running",
-                                         "model": ((w.get("services") or {}).get(j["capability"]) or {}).get("model")
-                                         or j["model"]})
+                                         "outcome": "running", "model": model,
+                                         **({"overflow_from": j["capability"], "served_as": scap}
+                                            if scap != j["capability"] else {})})
                     w["status"] = "busy"; w["current_job"] = j["id"]
                     run = self.runs.get(j["run_id"])
                     if run and j["kind"] in ("extract", "recheck", "ocr") and not run["timing"].get("first_lease"):
                         run["timing"]["first_lease"] = now()
-                    self.event("lease", f"{j['short']} -> {wid} ({j['model']}) attempt {j['attempts']}",
+                    how = (f"{model}, parallel overflow: {j['capability']} queue busy" if scap != j["capability"]
+                           else j["model"])
+                    self.event("lease", f"{j['short']} -> {wid} ({how}) attempt {j['attempts']}",
                                run_id=j["run_id"], job_id=j["id"], worker=wid)
                     return self._job_payload(j, lease)
                 remaining = deadline - now()
@@ -475,6 +513,12 @@ class Hub:
         coord = Coordinator(self.provider, self.cfg, self._coord_log(run))
         try:
             inventory = list(run["units"].values())
+            # OCR first: every scanned file goes straight to the OCR device now, while Gemma plans (never via a text model)
+            for u in inventory:
+                if u["kind"] == "image" and run["options"].get("mode") != "plan_only":
+                    self._ocr_job(run, u)
+            if run.get("ocr_jobs") and not self._has_cap("ocr"):
+                self.event("ocr", "no OCR worker online: scanned pages wait until one connects", run_id=rid)
             if run["options"].get("mode") == "general":
                 return self._pipeline_general(run, coord)
             # 1. plan ----------------------------------------------------------
@@ -521,9 +565,6 @@ class Hub:
                              depends_on=deps, unit_kind=u["kind"],
                              unit_text=u.get("text"), source_path=f"/runs/{rid}/src/{urllib.parse.quote(u['doc'])}")
                 run["jobs"].append(jid)
-            if run.get("ocr_jobs") and not any("ocr" in w.get("capabilities", []) for w in self.workers.values()
-                                               if w["status"] != "offline"):
-                self.event("ocr", "no OCR worker online: scanned pages wait until one connects", run_id=rid)
             # summaries are context for the coordinator, not part of a scored batch: never in benchmark (extract_only) runs
             sum_ids = (self._add_summaries(run) if self._has_cap("summarize")
                        and run["options"].get("mode") != "extract_only" else [])
@@ -780,8 +821,11 @@ class Hub:
         rid, T = run["id"], run["timing"]
         inventory = list(run["units"].values())
         caps = [c for c, dc in G.TASK_CAPS.items() if self._has_cap(dc)]
-        if not caps:
+        ocr_ids = dict(run.get("ocr_jobs") or {})  # started in _pipeline, before planning
+        if not caps and not ocr_ids:
             raise RuntimeError("no device is online for any task capability")
+        if ocr_ids:  # OCR takes well under a second per page: let Gemma plan with the text (bounded wait)
+            self._wait_jobs(list(ocr_ids.values()), timeout_s=float(self.cfg["dispatcher"].get("ocr_before_plan_s", 20)))
         # 1. plan (Gemma) -----------------------------------------------------------
         run["status"] = "planning"; T["plan_start"] = now()
         ctx = {"units": [{"unit_id": u["unit_id"], "kind": u["kind"]} for u in inventory], "capabilities": caps}
@@ -804,15 +848,21 @@ class Hub:
                     t["depends_on"] = [d for d in t.get("depends_on") or [] if d in ids and d != t["id"]]
                 plan["tasks"] = keep
                 self.event("plan", f"plan had validation errors after repair; kept {len(keep)} runnable tasks", run_id=rid)
-                if not keep:
+                if not keep and not ocr_ids:
                     raise RuntimeError("Gemma produced no runnable task")
+        skipped = G.drop_scan_reading(plan, inventory)
+        if skipped:
+            self.event("plan", f"skipped {', '.join(skipped)}: reading a scan is the OCR device's job, so its text goes "
+                       "straight to Gemma (and to any task that needs it), not to a text model", run_id=rid)
         run["general"] = {"plan": plan, "results": {}, "caps": caps}
         T["plan_end"] = now()
-        self.event("plan", f"Gemma planned {len(plan['tasks'])} tasks: " +
-                   ", ".join(f"{t['id']}={t['capability']}" for t in plan["tasks"]), run_id=rid)
-        # 2. OCR scanned files, then MiniLM picks passages for tasks that named none ---------------------------
+        if plan["tasks"]:
+            self.event("plan", f"Gemma planned {len(plan['tasks'])} tasks: " +
+                       ", ".join(f"{t['id']}={t['capability']}" for t in plan["tasks"]), run_id=rid)
+        else:
+            self.event("plan", "Gemma needs no device task: it answers from the OCR text directly", run_id=rid)
+        # 2. MiniLM picks passages for tasks that named none (OCR is already running since the run started) --------
         run["status"] = "extracting"
-        ocr_ids = {u["unit_id"]: self._ocr_job(run, u) for u in inventory if u["kind"] == "image"}
         needs_retrieval = [t for t in plan["tasks"] if not t.get("unit_ids") and t["capability"] in ("information", "writing", "reasoning")]
         if needs_retrieval and inventory and self._has_cap("embed"):
             if ocr_ids:
@@ -834,7 +884,7 @@ class Hub:
                          model=self._cap_model(cap), priority=4)
             run["jobs"].append(jid)
             jids.append(jid)
-        self._wait_jobs(jids)
+        self._wait_jobs(jids + list(ocr_ids.values()))  # Gemma also reads the OCR text itself when it combines
         T["extract_end"] = now()
         for jid in jids:
             j = self.jobs[jid]
@@ -843,14 +893,15 @@ class Hub:
         # 4. combine (Gemma) ---------------------------------------------------------
         run["status"] = "finalizing"; T["final_start"] = now()
         results = run["general"]["results"]
+        ocr_texts = [(u["unit_id"], u.get("text") or "") for u in run["units"].values() if u["kind"] == "image"]
         try:
             if self.provider.offline:
-                out = G.rules_combine(plan, results)
+                out = G.rules_combine(plan, results, ocr_texts)
             else:
-                out, rec = coord._call("combine", G.combine_prompt(run["question"], plan, results), G.COMBINE_SCHEMA,
-                                       lambda o: G.validate_combine(o, plan))
+                out, rec = coord._call("combine", G.combine_prompt(run["question"], plan, results, ocr_texts),
+                                       G.COMBINE_SCHEMA, lambda o: G.validate_combine(o, plan))
         except CoordinatorError as e:
-            out = G.rules_combine(plan, results)
+            out = G.rules_combine(plan, results, ocr_texts)
             out["answer"] = f"GEMMA COULD NOT COMBINE ({str(e)[:120]}): the task outputs are shown as they are.\n\n" + out["answer"]
             run["coordinator_fallback"] = ["combine"]
         run["general"]["answer"] = out
@@ -1125,9 +1176,6 @@ def make_handler(hub: Hub):
                     return self._file(os.path.join(RUNS_DIR, rid, "sources", name))
                 if parts[:1] == ["packets"] and len(parts) == 3:  # warm-up inputs for benchmarks
                     return self._file(os.path.join(PACKETS_DIR, os.path.basename(parts[1]), os.path.basename(parts[2])))
-                if u.path == "/api/packets":
-                    return self._send(200, sorted(d for d in os.listdir(PACKETS_DIR) if not d.startswith("_")
-                                                  and os.path.isdir(os.path.join(PACKETS_DIR, d))))
                 return self._send(404, {"error": "not found"})
             except Exception as e:
                 traceback.print_exc()

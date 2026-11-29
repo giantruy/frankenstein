@@ -1,0 +1,868 @@
+{
+ "name": "Frankenstein",
+ "nodes": [
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "frankenstein/device-call",
+    "authentication": "headerAuth",
+    "responseMode": "responseNode",
+    "options": {}
+   },
+   "id": "450be8af-d882-5a1e-a43b-3fae16717ef9",
+   "name": "Webhook \u00b7 device call",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    220
+   ],
+   "webhookId": "65e03426-1056-5a28-95d9-d7203dbe2ef8",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "8ae052ad2fd73916",
+     "name": "Frankenstein dispatcher webhook"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "const ROUTES = {\"pi5/qwen\": {\"index\": 0, \"kind\": \"llama_chat\"}, \"pi5/minilm\": {\"index\": 1, \"kind\": \"embed\"}, \"debian4/lfm-instruct\": {\"index\": 2, \"kind\": \"llama_chat\"}, \"win11-coder/coder\": {\"index\": 3, \"kind\": \"llama_chat\"}, \"win11-ocr/ppocr\": {\"index\": 4, \"kind\": \"ppocr\"}, \"win10-sd/sd-turbo\": {\"index\": 5, \"kind\": \"sd\"}, \"win10-think/lfm-thinking\": {\"index\": 6, \"kind\": \"llama_chat\"}};\nconst ALLOWED = {\"llama_chat\": [\"/v1/chat/completions\"], \"embed\": [\"/v1/embeddings\"], \"ppocr\": [\"/ocr\"], \"sd\": [\"/generate\"]};\nconst b = $json.body || {};\nconst r = ROUTES[`${b.device}/${b.service}`];\nif (!r) return [{ json: { route: -1, error: `unknown device/service ${b.device}/${b.service}` } }];\nif (!(ALLOWED[r.kind] || []).includes(b.path)) return [{ json: { route: -1, error: `path ${b.path} not allowed` } }];\nreturn [{ json: { route: r.index, path: b.path, body: b.body || {}, timeout_ms: Math.min(Number(b.timeout_ms) || 300000, 900000) } }];"
+   },
+   "id": "69c2b763-afbd-5d1a-bef0-ca4084bd0b91",
+   "name": "Route (allow-list)",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    220
+   ]
+  },
+  {
+   "parameters": {
+    "mode": "expression",
+    "numberOutputs": 8,
+    "output": "={{ $json.route < 0 ? 7 : $json.route }}",
+    "options": {}
+   },
+   "id": "8389d881-4e09-533b-aab4-679ac8ebc24a",
+   "name": "Pick device",
+   "type": "n8n-nodes-base.switch",
+   "typeVersion": 3.2,
+   "position": [
+    440,
+    220
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=http://192.168.50.21:8080{{ $json.path }}",
+    "options": {
+     "timeout": "={{ $json.timeout_ms }}",
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    },
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "openAiApi",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.body) }}"
+   },
+   "id": "e8296448-10d0-5760-b8b7-a01cb9353e37",
+   "name": "Call pi5 / qwen",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    700,
+    0
+   ],
+   "credentials": {
+    "openAiApi": {
+     "id": "41a863ad3609f41b",
+     "name": "Frankenstein pi5 \u00b7 OpenAI API"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=http://192.168.50.21:8081{{ $json.path }}",
+    "options": {
+     "timeout": "={{ $json.timeout_ms }}",
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    },
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "openAiApi",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.body) }}"
+   },
+   "id": "5e2c35cf-ca83-5fe1-86e2-384e074fda57",
+   "name": "Call pi5 / minilm",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    700,
+    110
+   ],
+   "credentials": {
+    "openAiApi": {
+     "id": "41a863ad3609f41b",
+     "name": "Frankenstein pi5 \u00b7 OpenAI API"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=http://192.168.50.22:8080{{ $json.path }}",
+    "options": {
+     "timeout": "={{ $json.timeout_ms }}",
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    },
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "openAiApi",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.body) }}"
+   },
+   "id": "40ab16ca-6b3f-5d0d-a47e-9cb0bf5d8c81",
+   "name": "Call debian4 / lfm-instruct",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    700,
+    220
+   ],
+   "credentials": {
+    "openAiApi": {
+     "id": "7b7ee0e65b8d406a",
+     "name": "Frankenstein debian4 \u00b7 OpenAI API"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=http://192.168.50.23:8080{{ $json.path }}",
+    "options": {
+     "timeout": "={{ $json.timeout_ms }}",
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    },
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "openAiApi",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.body) }}"
+   },
+   "id": "8182b64c-212b-5620-81ca-33acef5f4577",
+   "name": "Call win11-coder / coder",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    700,
+    330
+   ],
+   "credentials": {
+    "openAiApi": {
+     "id": "fee9c20455a84dd8",
+     "name": "Frankenstein win11-coder \u00b7 OpenAI API"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=http://192.168.50.24:8070{{ $json.path }}",
+    "options": {
+     "timeout": "={{ $json.timeout_ms }}",
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    },
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "openAiApi",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.body) }}"
+   },
+   "id": "c024de1d-66af-5d1d-844b-baca8daf0fc4",
+   "name": "Call win11-ocr / ppocr",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    700,
+    440
+   ],
+   "credentials": {
+    "openAiApi": {
+     "id": "55f8185e7c93c645",
+     "name": "Frankenstein win11-ocr \u00b7 OpenAI API"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=http://192.168.50.25:8060{{ $json.path }}",
+    "options": {
+     "timeout": "={{ $json.timeout_ms }}",
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    },
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "openAiApi",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.body) }}"
+   },
+   "id": "00ff287b-8f9b-511a-aa34-8a074246cfab",
+   "name": "Call win10-sd / sd-turbo",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    700,
+    550
+   ],
+   "credentials": {
+    "openAiApi": {
+     "id": "96de9446065a4cd2",
+     "name": "Frankenstein win10-sd \u00b7 OpenAI API"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=http://192.168.50.26:8080{{ $json.path }}",
+    "options": {
+     "timeout": "={{ $json.timeout_ms }}",
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    },
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "openAiApi",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.body) }}"
+   },
+   "id": "5280db0d-5a2c-5fca-b33b-7f6d354214d2",
+   "name": "Call win10-think / lfm-thinking",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    700,
+    660
+   ],
+   "credentials": {
+    "openAiApi": {
+     "id": "b49bd09c14d04036",
+     "name": "Frankenstein win10-think \u00b7 OpenAI API"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ status: $json.statusCode, body: $json.body }) }}",
+    "options": {}
+   },
+   "id": "f4af348f-a1de-5d60-9f7b-c99d89fb110b",
+   "name": "Respond \u00b7 device call",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    980,
+    220
+   ]
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ status: 400, body: { error: $json.error } }) }}",
+    "options": {
+     "responseCode": 400
+    }
+   },
+   "id": "309d9bde-df4e-5d1a-9312-9736daf930b3",
+   "name": "Reject",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    700,
+    770
+   ]
+  },
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "frankenstein/gemma",
+    "authentication": "headerAuth",
+    "responseMode": "responseNode",
+    "options": {}
+   },
+   "id": "83c9b6d7-bcc8-5910-b37e-8736dde26054",
+   "name": "Webhook \u00b7 Gemma",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    1030
+   ],
+   "webhookId": "0331ba70-6633-53ba-8706-2d086da6b78f",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "8ae052ad2fd73916",
+     "name": "Frankenstein dispatcher webhook"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=http://127.0.0.1:8090/v1/chat/completions",
+    "options": {
+     "timeout": "={{ Math.min(Number($json.body.timeout_ms) || 300000, 900000) }}",
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    },
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "openAiApi",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.body.request) }}"
+   },
+   "id": "069d369c-d72d-58fb-8e9b-dd6e79abedca",
+   "name": "Gemma (llama-server)",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    240,
+    1030
+   ],
+   "credentials": {
+    "openAiApi": {
+     "id": "f498905736cbbdf0",
+     "name": "Frankenstein main \u00b7 OpenAI API"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "// Plan structure check that runs INSIDE n8n (\"Check plan structure\" Code node, Gemma branch of the \"Frankenstein\" workflow) on every plan Gemma\n// returns, before the dispatcher sees it. tools/build_n8n.py inlines this file; tools/n8n_emulator.py runs it with node.\n// The dispatcher validates the plan again (field catalog, auto-repairs); errors from both go back to Gemma for repair.\nfunction checkPlan(plan, ctx) {\n  const errors = [];\n  if (!plan || typeof plan !== 'object') return ['plan is not a JSON object'];\n  const jobs = Array.isArray(plan.jobs) ? plan.jobs : null;\n  if (!jobs || jobs.length === 0) return ['plan.jobs must be a non-empty array'];\n  const units = new Map((ctx.units || []).map(u => [u.unit_id, u]));\n  const caps = new Set(ctx.capabilities || ['text']);\n  const schemas = new Set(ctx.schemas || []);\n  const ids = new Set();\n  for (const j of jobs) {\n    const id = j && j.id;\n    if (!id || typeof id !== 'string') { errors.push('a job has no id'); continue; }\n    if (ids.has(id)) errors.push(`duplicate job id ${id}`);\n    ids.add(id);\n    if (!units.has(j.unit_id)) errors.push(`${id}: unit_id ${JSON.stringify(j.unit_id)} is not in the uploaded inventory`);\n    if (!Array.isArray(j.capabilities) || j.capabilities.length !== 1 || !caps.has(j.capabilities[0]))\n      errors.push(`${id}: capabilities must be one of ${[...caps].join(', ')}`);\n    const sch = j.output_schema || {};\n    if (!sch.name || (schemas.size && !schemas.has(sch.name) && !(sch.custom_fields || []).length))\n      errors.push(`${id}: output_schema.name ${JSON.stringify(sch.name)} is not a known schema`);\n    if (!Array.isArray(j.depends_on)) errors.push(`${id}: depends_on must be an array`);\n    if (!j.task || !String(j.task).trim()) errors.push(`${id}: empty task`);\n  }\n  // dependencies exist and form no cycle\n  const graph = new Map(jobs.filter(j => j && j.id).map(j => [j.id, (j.depends_on || [])]));\n  for (const [id, deps] of graph) for (const d of deps) if (!graph.has(d)) errors.push(`${id}: depends_on unknown job ${d}`);\n  const state = new Map();\n  const visit = (n) => {\n    if (state.get(n) === 1) return true;\n    if (state.get(n) === 2) return false;\n    state.set(n, 1);\n    const cyc = (graph.get(n) || []).some(m => graph.has(m) && visit(m));\n    state.set(n, 2);\n    return cyc;\n  };\n  for (const n of graph.keys()) if (visit(n)) { errors.push('dependency cycle'); break; }\n  return errors;\n}\n// General mode (any question): tasks for capable devices, built by Gemma in the \"plan_general\" stage.\nfunction checkGeneralPlan(plan, ctx) {\n  const errors = [];\n  if (!plan || !Array.isArray(plan.tasks)) return ['plan.tasks must be an array'];\n  // no tasks is fine when a scanned image is attached: its OCR text goes straight to Gemma for the answer\n  const hasScan = (ctx.units || []).some(u => u.kind === 'image');\n  if (plan.tasks.length === 0 && !hasScan) return ['plan.tasks must be a non-empty array'];\n  if (plan.tasks.length > 8) errors.push('too many tasks (max 8)');\n  const caps = new Set(ctx.capabilities || []);\n  const units = new Set((ctx.units || []).map(u => u.unit_id));\n  const ids = new Set(plan.tasks.map(t => t && t.id));\n  if (ids.size !== plan.tasks.length) errors.push('task ids are not unique');\n  for (const t of plan.tasks) {\n    if (!caps.has(t.capability)) errors.push(`${t.id}: capability ${JSON.stringify(t.capability)} has no online device`);\n    if (!t.instruction || !String(t.instruction).trim()) errors.push(`${t.id}: empty instruction`);\n    for (const u of t.unit_ids || []) if (!units.has(u)) errors.push(`${t.id}: unknown unit_id ${u}`);\n    for (const d of t.depends_on || []) if (!ids.has(d) || d === t.id) errors.push(`${t.id}: depends_on unknown task ${d}`);\n  }\n  return errors;\n}\n\nconst req = $('Webhook \u00b7 Gemma').first().json.body || {};\nconst res = $json;\nlet validation = null;\nif ((req.stage === 'plan' || req.stage === 'plan_general') && res.statusCode === 200) {\n  let plan = null;\n  try { plan = JSON.parse(res.body.choices[0].message.content); }\n  catch (e) { validation = { ok: false, errors: ['Gemma did not return valid JSON: ' + e.message] }; }\n  if (plan) { const errors = (req.stage === 'plan_general' ? checkGeneralPlan : checkPlan)(plan, req.context || {}); validation = { ok: errors.length === 0, errors, checked_by: 'n8n Code node' }; }\n}\nreturn [{ json: { status: res.statusCode, body: res.body, validation } }];"
+   },
+   "id": "0b3a93c3-7a54-5ca4-8ab9-5fbf2c1e7a10",
+   "name": "Check plan structure",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    480,
+    1030
+   ]
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify($json) }}",
+    "options": {}
+   },
+   "id": "1f3c10e7-835a-5d1d-b9e0-b07b658c15e2",
+   "name": "Respond \u00b7 Gemma",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    720,
+    1030
+   ]
+  },
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "frankenstein/run",
+    "authentication": "headerAuth",
+    "responseMode": "responseNode",
+    "options": {}
+   },
+   "id": "989bcd08-72f0-5479-98e7-4a697466eaef",
+   "name": "Webhook \u00b7 run",
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    1430
+   ],
+   "webhookId": "7f706f95-1e5d-53e6-abfa-6b69b4f3feff",
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "8ae052ad2fd73916",
+     "name": "Frankenstein dispatcher webhook"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "http://127.0.0.1:8700/api/runs",
+    "options": {
+     "timeout": 60000,
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    },
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ question: $json.body.question, packet: $json.body.packet, files: $json.body.files, options: $json.body.options || {} }) }}"
+   },
+   "id": "9c3cbe9c-08b1-50ca-975a-88ef6da52e48",
+   "name": "Start run",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    220,
+    1430
+   ]
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ JSON.stringify({ run_id: $json.body.run_id, board: 'http://127.0.0.1:8700/?run=' + $json.body.run_id }) }}",
+    "options": {}
+   },
+   "id": "86dd3a3c-3411-5c68-86c2-c8f016b7dcfe",
+   "name": "Accepted",
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    440,
+    1290
+   ]
+  },
+  {
+   "parameters": {
+    "amount": 5,
+    "unit": "seconds"
+   },
+   "id": "a91fc226-8209-5288-bd7d-b1d38cc624e2",
+   "name": "Wait 5 s",
+   "type": "n8n-nodes-base.wait",
+   "typeVersion": 1.1,
+   "position": [
+    440,
+    1530
+   ],
+   "webhookId": "ed084824-9baa-5bd1-911f-6888055577cd"
+  },
+  {
+   "parameters": {
+    "method": "GET",
+    "url": "=http://127.0.0.1:8700/api/state?run={{ $('Start run').first().json.body.run_id }}",
+    "options": {
+     "timeout": 30000,
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    }
+   },
+   "id": "e1dabc5f-9f21-5e43-9c87-00f18f391970",
+   "name": "Run status",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    660,
+    1530
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "const s = $json.body || {};\nconst run = s.run || {};\nconst prev = $('Track').isExecuted ? $('Track').last().json : { polls: 0 };\nconst polls = (prev.polls || 0) + 1;\nconst jobs = run.jobs || [];\nconst count = (st) => jobs.filter(j => j.state === st).length;\nreturn [{ json: { run_id: run.id, status: run.status, polls, done: ['done', 'error'].includes(run.status) || polls > 720, jobs_done: count('done'), jobs_running: count('leased'), jobs_waiting: count('ready') + count('blocked'), jobs_failed: count('failed'), overlap: run.overlap } }];"
+   },
+   "id": "4539a3fc-f17c-5e6c-a8f9-e17631c49c08",
+   "name": "Track",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    880,
+    1530
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose"
+     },
+     "conditions": [
+      {
+       "id": "aca920cd-1d5c-5820-b084-21c109528a2d",
+       "leftValue": "={{ $json.done }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "id": "3663036f-6126-54f7-bdda-62879b5af838",
+   "name": "Finished?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2,
+   "position": [
+    1100,
+    1530
+   ]
+  },
+  {
+   "parameters": {
+    "jsCode": "const s = $('Run status').last().json.body.run || {};\nconst f = s.final || {};\nreturn [{ json: { run_id: s.id, status: s.status, error: s.error, end_to_end_s: s.timing && s.timing.done ? Math.round((s.timing.done - s.timing.submitted) * 10) / 10 : null, schedule_items: (f.schedule || []).length, open_decisions: (f.conflicts || []).length + (f.questions || []).length, validation_warnings: s.final_errors, physical_overlap_s: (s.overlap || {}).physical_overlap_s, machines: (s.overlap || {}).machines } }];"
+   },
+   "id": "ae266404-6d2c-59b7-910d-e1bc8a6208ed",
+   "name": "Result",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1320,
+    1430
+   ]
+  }
+ ],
+ "connections": {
+  "Webhook \u00b7 device call": {
+   "main": [
+    [
+     {
+      "node": "Route (allow-list)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Route (allow-list)": {
+   "main": [
+    [
+     {
+      "node": "Pick device",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Pick device": {
+   "main": [
+    [
+     {
+      "node": "Call pi5 / qwen",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Call pi5 / minilm",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Call debian4 / lfm-instruct",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Call win11-coder / coder",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Call win11-ocr / ppocr",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Call win10-sd / sd-turbo",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Call win10-think / lfm-thinking",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Reject",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Call pi5 / qwen": {
+   "main": [
+    [
+     {
+      "node": "Respond \u00b7 device call",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Call pi5 / minilm": {
+   "main": [
+    [
+     {
+      "node": "Respond \u00b7 device call",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Call debian4 / lfm-instruct": {
+   "main": [
+    [
+     {
+      "node": "Respond \u00b7 device call",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Call win11-coder / coder": {
+   "main": [
+    [
+     {
+      "node": "Respond \u00b7 device call",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Call win11-ocr / ppocr": {
+   "main": [
+    [
+     {
+      "node": "Respond \u00b7 device call",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Call win10-sd / sd-turbo": {
+   "main": [
+    [
+     {
+      "node": "Respond \u00b7 device call",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Call win10-think / lfm-thinking": {
+   "main": [
+    [
+     {
+      "node": "Respond \u00b7 device call",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Webhook \u00b7 Gemma": {
+   "main": [
+    [
+     {
+      "node": "Gemma (llama-server)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Gemma (llama-server)": {
+   "main": [
+    [
+     {
+      "node": "Check plan structure",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Check plan structure": {
+   "main": [
+    [
+     {
+      "node": "Respond \u00b7 Gemma",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Webhook \u00b7 run": {
+   "main": [
+    [
+     {
+      "node": "Start run",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Start run": {
+   "main": [
+    [
+     {
+      "node": "Accepted",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Accepted": {
+   "main": [
+    [
+     {
+      "node": "Wait 5 s",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Wait 5 s": {
+   "main": [
+    [
+     {
+      "node": "Run status",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Run status": {
+   "main": [
+    [
+     {
+      "node": "Track",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Track": {
+   "main": [
+    [
+     {
+      "node": "Finished?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Finished?": {
+   "main": [
+    [
+     {
+      "node": "Result",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Wait 5 s",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataSuccessExecution": "none",
+  "saveManualExecutions": false,
+  "saveDataErrorExecution": "all",
+  "saveExecutionProgress": false,
+  "callerPolicy": "workflowsFromSameOwner"
+ },
+ "active": false,
+ "pinData": {},
+ "meta": {
+  "generatedBy": "tools/build_n8n.py"
+ },
+ "id": "536720831e42d94d"
+}

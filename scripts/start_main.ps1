@@ -1,6 +1,6 @@
 # Main laptop: start the Frankenstein dispatcher + job board for the n8n + Gemma cluster.
 #   .\scripts\start_main.ps1
-# Before this: Gemma's llama-server and n8n are running, the three workflows are imported and active (docs/DEVICES.md).
+# Before this: Gemma's llama-server and n8n are running, the Frankenstein workflow is imported and active (docs/DEVICES.md).
 # The dispatcher never holds device keys: every model call goes through n8n. It only needs the webhook key, which it
 # reads from secrets\dispatcher-webhook.key into this process's environment (never printed).
 Set-Location (Split-Path $PSScriptRoot -Parent)
