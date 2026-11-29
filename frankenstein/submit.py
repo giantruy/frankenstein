@@ -20,12 +20,14 @@ QUESTIONS = {"club": CLUB_QUESTION}  # the benchmark asks the same question in e
 
 
 def post(url, body):
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    from .common import dispatcher_headers
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=dispatcher_headers())
     return json.load(urllib.request.urlopen(req, timeout=60))
 
 
 def get(url):
-    return json.load(urllib.request.urlopen(url, timeout=60))
+    from .common import dispatcher_headers
+    return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=dispatcher_headers()), timeout=60))
 
 
 def submit(base, packet=None, files=None, question=QUESTION, options=None):

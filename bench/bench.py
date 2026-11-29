@@ -55,10 +55,12 @@ class Bench:
         self.log_lines.append(line)
 
     def get(self, path):
-        return json.load(urllib.request.urlopen(self.base + path, timeout=60))
+        from frankenstein.common import dispatcher_headers
+        return json.load(urllib.request.urlopen(urllib.request.Request(self.base + path, headers=dispatcher_headers()), timeout=60))
 
     def post(self, path, body):
-        req = urllib.request.Request(self.base + path, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+        from frankenstein.common import dispatcher_headers
+        req = urllib.request.Request(self.base + path, data=json.dumps(body).encode(), headers=dispatcher_headers())
         return json.load(urllib.request.urlopen(req, timeout=60))
 
     # ---------------------------------------------------------------- helpers

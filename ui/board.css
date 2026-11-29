@@ -32,6 +32,10 @@ code, .mono { font: 13px var(--code); }
 .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 48px; }
 .brand { font: 600 20px/1 var(--display); letter-spacing: .02em; color: var(--ink); text-decoration: none; }
 .details { font-size: 15px; color: var(--muted); }
+.top-r { display: flex; gap: 16px; align-items: baseline; }
+.nologin { font-size: 14px; color: var(--error); border: 1px solid var(--error); border-radius: 8px; padding: 8px 12px;
+  margin: -24px 0 24px; background: rgba(180, 72, 60, .05); }
+.nologin code { font: 13px var(--code); }
 
 .titlerow { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 h1 { font: 600 clamp(30px, 5vw, 42px)/1.1 var(--display); letter-spacing: -.005em; margin: 0; font-stretch: condensed; }

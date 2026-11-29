@@ -82,8 +82,18 @@ sure of.
   the board by another name, add it to `dispatcher.allowed_hosts` in the config.
 - **Uploads:** attachments are limited to `.txt .eml .md .pdf .png .jpg .jpeg .webp` (64 MB per request). Uploaded
   files are served back only as those types, and text is sandboxed, so an upload can never run script in the app.
-- **Not covered:** there is no login. Anyone who can reach port 8700 on your network can use the cluster and read its
-  chats, so keep the dispatcher on a network you trust.
+- **Login:** set a password with `py tools/set_password.py` on the main laptop (the setup guide offers it). It is
+  stored only as a salted PBKDF2 hash in `secrets/ui-password.json`.
+  - **Sessions:** signing in gives a 7-day session cookie (HttpOnly, SameSite=Strict). Sessions survive restarts, and
+    changing the password signs everyone out.
+  - **Lockout:** after 5 wrong passwords, that address waits 30 seconds, doubling up to 15 minutes.
+  - **Machines:** n8n, workers and the benchmark use the dispatcher key (`X-Frankenstein-Key`, from
+    `secrets/dispatcher-webhook.key`) instead. The key opens the API but never the pages. A laptop worker on another
+    machine needs `FRANK_DISPATCHER_KEY` set to that key.
+  - **No password set:** login is off, and both pages show a warning that anyone on the network can use them.
+    `py tools/set_password.py --off` removes the password.
+- **Plain HTTP:** the dispatcher runs over HTTP, so on an untrusted network the password and cookie can be sniffed. Use
+  it on a network you trust, or put it behind an HTTPS reverse proxy.
 
 Frontend → Gemma → cluster → Gemma → answer. Type any request on the job board (`http://<main-laptop>:8700/`),
 attach files if needed, and click **Ask the cluster**:

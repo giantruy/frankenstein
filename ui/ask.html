@@ -20,8 +20,11 @@
       <span class="top-r">
         <button type="button" class="linkish" id="chatsToggle" aria-controls="chats" aria-expanded="false">Chats</button>
         <a class="details" href="/board" id="detailsLink">Machine details</a>
+        <a class="details" href="/login" id="logout" hidden>Sign out</a>
       </span>
     </header>
+    <p class="nologin" id="noLogin" hidden>No password is set: anyone on this network can use Frankenstein and read its
+      chats. On the main laptop run <code>py tools/set_password.py</code>.</p>
 
     <main>
       <div class="intro" id="intro">
@@ -49,6 +52,7 @@
     </main>
   </div>
 </div>
+<script src="/ui/auth.js"></script>
 <script src="/ui/ask.js"></script>
 </body>
 </html>

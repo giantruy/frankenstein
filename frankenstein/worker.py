@@ -162,8 +162,9 @@ def write_png(path: str, w: int = 256, h: int = 256, seed: int = 0):
 
 # ------------------------------------------------------------------ http helpers
 def http_json(url: str, body: dict | None = None, timeout: float = 30):
+    from .common import dispatcher_headers  # the dispatcher key, when the web UI has a login
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"},
+    req = urllib.request.Request(url, data=data, headers=dispatcher_headers(),
                                  method="POST" if body is not None else "GET")
     with urllib.request.urlopen(req, timeout=timeout) as r:
         raw = r.read()

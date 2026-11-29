@@ -705,6 +705,13 @@ def main():
             cl.setdefault("coordinator", {})["model"] = plan["coordinator"]["model"]
             write_json(cl_path, cl, dry)
         run(ui, ans, "make the keys (one per machine, never printed)", [sys.executable, "tools/make_keys.py"], dry)
+        pw_set = os.path.exists(os.path.join(SECRETS, "ui-password.json"))
+        if ans.preset is not None or dry:
+            if not pw_set:
+                ui.warn("No web UI password yet: run  python tools/set_password.py  (it is never saved in the answers file).")
+        elif ui.confirm("Change the web UI password?" if pw_set else
+                        "Set a password for the web UI? (without one, anyone on your network can use it)", not pw_set):
+            subprocess.run([sys.executable, "tools/set_password.py"], cwd=ROOT)  # asks on this terminal, never echoed
         # credentials: keep a hand-made map only if this n8n really has those credentials
         auth = os.path.join(CONFIG, "n8n_auth.json")
         build = [sys.executable, "tools/build_n8n.py"]

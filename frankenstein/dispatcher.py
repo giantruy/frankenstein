@@ -1252,8 +1252,14 @@ def host_allowed(host_header: str | None, extra: list[str]) -> bool:
     return h in names or h.endswith(".localhost")
 
 
+PUBLIC_PATHS = {"/login", "/ui/login.js", "/ui/ask.css", "/ui/auth.js", "/api/login", "/api/whoami"}
+
+
 def make_handler(hub: Hub):
+    from .webauth import COOKIE, SESSION_S, Auth
     extra_hosts = list(hub.cfg.get("dispatcher", {}).get("allowed_hosts") or [])
+    auth = Auth(RUNS_DIR)
+    hub.auth = auth
 
     class H(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -1308,13 +1314,50 @@ def make_handler(hub: Hub):
                 return True
             return False
 
+        # ---- login
+        def _token(self):
+            for part in (self.headers.get("Cookie") or "").split(";"):
+                k, _, v = part.strip().partition("=")
+                if k == COOKIE:
+                    return v
+            return None
+
+        def _signed_in(self) -> bool:
+            return auth.session_ok(self._token())
+
+        def _gate(self, path: str) -> bool:
+            """True when the request may go on; otherwise the login redirect / 401 has been sent."""
+            if path in PUBLIC_PATHS or not auth.enabled or self._signed_in():
+                return True
+            if path.startswith("/api/") and auth.machine_ok(self.headers.get("X-Frankenstein-Key")):
+                return True  # n8n, workers, bench: the dispatcher key opens the API, never the pages
+            if path.startswith("/api/"):
+                self._send(401, {"error": "login required", "login": "/login"})
+            else:
+                nxt = urllib.parse.quote(self.path, safe="/?=&")
+                self._send(303, b"", "text/plain", {"Location": f"/login?next={nxt}"})
+            return False
+
+        def _cookie(self, token: str | None) -> dict:
+            if token:
+                return {"Set-Cookie": f"{COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={SESSION_S}"}
+            return {"Set-Cookie": f"{COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"}
+
         def do_GET(self):
             if self._blocked(post=False):
                 return
             u = urllib.parse.urlparse(self.path)
             q = urllib.parse.parse_qs(u.query)
             parts = [urllib.parse.unquote(p) for p in u.path.split("/") if p]
+            if not self._gate(u.path):
+                return
             try:
+                if u.path == "/login":
+                    if not auth.enabled or self._signed_in():
+                        return self._send(303, b"", "text/plain", {"Location": "/"})
+                    return self._file(os.path.join(UI_DIR, "login.html"))
+                if u.path == "/api/whoami":
+                    return self._send(200, {"login": auth.enabled, "signed_in": self._signed_in()})
                 if u.path in ("/", "/ask"):  # the simple page for people asking the cluster
                     return self._file(os.path.join(UI_DIR, "ask.html"))
                 if u.path in ("/board", "/index.html"):  # the full machine / job board
@@ -1369,8 +1412,21 @@ def make_handler(hub: Hub):
                 return
             u = urllib.parse.urlparse(self.path)
             parts = [urllib.parse.unquote(p) for p in u.path.split("/") if p]
+            if not self._gate(u.path):
+                n = int(self.headers.get("Content-Length") or 0)
+                if n:
+                    self.rfile.read(n)
+                return
             try:
                 body = self._json()
+                if u.path == "/api/login":
+                    token, why = auth.login(self.client_address[0], body.get("password"))
+                    if not token:
+                        return self._send(429 if why.startswith("too many") else 401, {"error": why})
+                    return self._send(200, {"ok": True}, extra=self._cookie(token))
+                if u.path == "/api/logout":
+                    auth.logout(self._token())
+                    return self._send(200, {"ok": True}, extra=self._cookie(None))
                 if u.path == "/api/workers/register":
                     return self._send(200, hub.register(body))
                 if u.path == "/api/workers/heartbeat":

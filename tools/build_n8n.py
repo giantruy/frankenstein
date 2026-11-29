@@ -197,14 +197,17 @@ def run_wf(cfg, dispatcher):
                  "physical_overlap_s: (s.overlap || {}).physical_overlap_s, machines: (s.overlap || {}).machines } }];")
     body = ("={{ JSON.stringify({ question: $json.body.question, packet: $json.body.packet, files: $json.body.files, "
             "options: $json.body.options || {} }) }}")
+    # the dispatcher's API needs its key (X-Frankenstein-Key) once the web UI has a login: same credential as the webhooks
+    disp_auth = {"params": {"authentication": "genericCredentialType", "genericAuthType": "httpHeaderAuth"},
+                 "credentials": cred("webhook")}
     nodes = [webhook(wf, "frankenstein/run"),
-             http_node(wf, "Start run", f"{dispatcher}/api/runs", body, None, 220, 300, timeout_expr=60000),
+             http_node(wf, "Start run", f"{dispatcher}/api/runs", body, disp_auth, 220, 300, timeout_expr=60000),
              respond(wf, "Accepted", "={{ JSON.stringify({ run_id: $json.body.run_id, board: '"
                      + dispatcher + "/?run=' + $json.body.run_id }) }}", 440, 160),
              {"parameters": {"amount": 5, "unit": "seconds"}, "id": nid(wf, "wait"), "name": "Wait 5 s",
               "type": "n8n-nodes-base.wait", "typeVersion": 1.1, "position": [440, 400], "webhookId": nid(wf, "waitId")},
              http_node(wf, "Run status", f"={dispatcher}/api/state?run={{{{ $('Start run').first().json.body.run_id }}}}",
-                       None, None, 660, 400, method="GET", timeout_expr=30000),
+                       None, disp_auth, 660, 400, method="GET", timeout_expr=30000),
              code_node(wf, "Track", track_js, 880, 400),
              {"parameters": {"conditions": {"options": {"caseSensitive": True, "leftValue": "", "typeValidation": "loose"},
                                             "conditions": [{"id": nid(wf, "cond"), "leftValue": "={{ $json.done }}",

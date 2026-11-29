@@ -25,6 +25,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 os.environ["FRANK_COORD_PROVIDER"] = "offline-rules"
 os.environ["FRANK_DEVICES"] = "none"  # never the real cluster
+os.environ["FRANK_UI_PASSWORD_FILE"] = "none"  # tests never use the real web UI password
 
 OK = True
 
@@ -195,7 +196,7 @@ def _wait(pred, timeout):
 
 
 def test_illustration():
-    env = {**os.environ, "FRANK_COORD_PROVIDER": "offline-rules", "PYTHONUNBUFFERED": "1", "FRANK_DEVICES": "none"}
+    env = {**os.environ, "FRANK_COORD_PROVIDER": "offline-rules", "PYTHONUNBUFFERED": "1", "FRANK_DEVICES": "none", "FRANK_UI_PASSWORD_FILE": "none"}
     cfg_path = os.path.join(ROOT, "tests", "illus.config.json")
     with open(cfg_path, "w") as f:
         json.dump({"dispatcher": {"heartbeat_timeout_s": 6}}, f)

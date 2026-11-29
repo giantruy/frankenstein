@@ -481,6 +481,8 @@
       }
      }
     },
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
     "sendBody": true,
     "specifyBody": "json",
     "jsonBody": "={{ JSON.stringify({ question: $json.body.question, packet: $json.body.packet, files: $json.body.files, options: $json.body.options || {} }) }}"
@@ -492,7 +494,13 @@
    "position": [
     220,
     1540
-   ]
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "8ae052ad2fd73916",
+     "name": "Frankenstein dispatcher webhook"
+    }
+   }
   },
   {
    "parameters": {
@@ -536,7 +544,9 @@
        "neverError": true
       }
      }
-    }
+    },
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth"
    },
    "id": "e1dabc5f-9f21-5e43-9c87-00f18f391970",
    "name": "Run status",
@@ -545,7 +555,13 @@
    "position": [
     660,
     1640
-   ]
+   ],
+   "credentials": {
+    "httpHeaderAuth": {
+     "id": "8ae052ad2fd73916",
+     "name": "Frankenstein dispatcher webhook"
+    }
+   }
   },
   {
    "parameters": {

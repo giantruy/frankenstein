@@ -9,6 +9,17 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+
+def dispatcher_headers() -> dict:
+    """Headers for machine clients of the dispatcher API (workers, bench, submit). Once the web UI has a login, the API
+    needs the dispatcher key: FRANK_DISPATCHER_KEY / FRANK_N8N_WEBHOOK_KEY, or secrets/dispatcher-webhook.key here."""
+    key = os.environ.get("FRANK_DISPATCHER_KEY") or os.environ.get("FRANK_N8N_WEBHOOK_KEY") or ""
+    p = os.path.join(ROOT, "secrets", "dispatcher-webhook.key")
+    if not key and os.path.exists(p):
+        with open(p, encoding="utf-8") as f:
+            key = f.read().strip()
+    return {"Content-Type": "application/json", **({"X-Frankenstein-Key": key} if key else {})}
+
 DEFAULT_CONFIG = {
     "dispatcher": {"host": "0.0.0.0", "port": 8700, "heartbeat_timeout_s": 20, "max_attempts": 3,
                    "job_timeout_s": 900, "recheck_prefers_other_worker_s": 6,

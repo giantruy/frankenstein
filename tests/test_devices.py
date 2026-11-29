@@ -21,6 +21,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.environ["FRANK_COORD_PROVIDER"] = "offline-rules"
 os.environ["FRANK_DEVICES"] = "none"  # never the real cluster
+os.environ["FRANK_UI_PASSWORD_FILE"] = "none"  # tests never use the real web UI password
 OK = True
 
 

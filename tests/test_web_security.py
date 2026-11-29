@@ -15,6 +15,8 @@ from http.server import ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+os.environ["FRANK_UI_PASSWORD_FILE"] = "none"  # part 1 runs with login off; part 2 sets a temporary password
+os.environ["FRANK_N8N_WEBHOOK_KEY"] = "test-machine-key-0123456789abcdef"
 from frankenstein.common import load_config  # noqa: E402
 from frankenstein import dispatcher as D  # noqa: E402
 
@@ -102,6 +104,57 @@ c.putrequest("POST", "/api/runs")
 c.putheader("Host", f"127.0.0.1:{PORT}"); c.putheader("Content-Type", "application/json")
 c.putheader("Content-Length", str(D.MAX_BODY + 1)); c.endheaders()
 check("oversized request refused", c.getresponse().status == 413)
+
+# ---------------------------------------------------------------- login
+import tempfile  # noqa: E402
+from frankenstein import webauth  # noqa: E402
+tmpdir = tempfile.mkdtemp(prefix="frank-pw-")
+pwfile = os.path.join(tmpdir, "ui-password.json")
+hub.auth.sessions_path = os.path.join(tmpdir, "_sessions.json")  # never the real runs/_sessions.json
+json.dump(webauth.hash_password("correct horse battery"), open(pwfile, "w"))
+os.environ["FRANK_UI_PASSWORD_FILE"] = pwfile
+check("password stored only as a salted hash", "correct horse" not in open(pwfile).read()
+      and json.load(open(pwfile))["algo"] == "pbkdf2_sha256")
+
+st, h, _ = req("GET", "/")
+check("signed out: pages redirect to the sign-in page", st == 303 and h.get("location", "").startswith("/login?next=/"))
+check("signed out: API answers 401", req("GET", "/api/state")[0] == 401)
+check("signed out: chats are not readable", req("GET", "/api/chats")[0] == 401)
+check("signed out: uploaded files are not readable", req("GET", f"/runs/{rid}/src/notes.txt")[0] == 303)
+check("signed out: app scripts are not served", req("GET", "/ui/ask.js")[0] == 303)
+check("sign-in page and its assets are public", req("GET", "/login")[0] == 200 and req("GET", "/ui/login.js")[0] == 200
+      and req("GET", "/ui/ask.css")[0] == 200)
+check("whoami says login is on", json.loads(req("GET", "/api/whoami")[2]) == {"login": True, "signed_in": False})
+check("wrong password refused", req("POST", "/api/login", {"password": "nope"}, headers={"X-Forwarded-For": "x"})[0] == 401)
+check("login is JSON-only (CSRF)", req("POST", "/api/login", raw=b"password=correct+horse+battery",
+                                       headers={"Content-Type": "application/x-www-form-urlencoded"})[0] == 415)
+st, h, _ = req("POST", "/api/login", {"password": "correct horse battery"})
+cookie = h.get("set-cookie", "")
+check("right password gives a session cookie", st == 200 and cookie.startswith(webauth.COOKIE + "="))
+check("cookie is HttpOnly + SameSite=Strict", "HttpOnly" in cookie and "SameSite=Strict" in cookie)
+tok = cookie.split(";")[0].split("=", 1)[1]
+ck = {"Cookie": f"{webauth.COOKIE}={tok}"}
+check("signed in: pages and API work", req("GET", "/", headers=ck)[0] == 200 and req("GET", "/api/state", headers=ck)[0] == 200)
+check("session token is not stored in plain text", tok not in open(hub.auth.sessions_path).read())
+check("forged cookie refused", req("GET", "/api/state", headers={"Cookie": f"{webauth.COOKIE}=forged"})[0] == 401)
+mk = {"X-Frankenstein-Key": "test-machine-key-0123456789abcdef"}
+check("machine key opens the API (n8n, workers, bench)", req("GET", "/api/state", headers=mk)[0] == 200)
+check("machine key never opens the pages", req("GET", "/", headers=mk)[0] == 303)
+check("wrong machine key refused", req("GET", "/api/state", headers={"X-Frankenstein-Key": "wrong"})[0] == 401)
+check("sign out ends the session", req("POST", "/api/logout", {}, headers=ck)[0] == 200
+      and req("GET", "/api/state", headers=ck)[0] == 401)
+# brute force: 5 wrong tries lock the address, even for the right password
+for _ in range(5):
+    req("POST", "/api/login", {"password": "guess"})
+st, _, b = req("POST", "/api/login", {"password": "correct horse battery"})
+check("5 wrong passwords lock the address", st == 429, b[:80])
+hub.auth.fails.clear()
+st, h, _ = req("POST", "/api/login", {"password": "correct horse battery"})
+tok2 = h.get("set-cookie", "").split(";")[0].split("=", 1)[1]
+import time as _t  # noqa: E402
+_t.sleep(1.1)  # new mtime
+json.dump(webauth.hash_password("a different password"), open(pwfile, "w"))
+check("changing the password ends every session", req("GET", "/api/state", headers={"Cookie": f"{webauth.COOKIE}={tok2}"})[0] == 401)
 
 srv.shutdown()
 print("\nRESULT:", "ALL PASS" if ok_all else "SOME FAILED")
