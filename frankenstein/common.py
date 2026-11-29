@@ -17,7 +17,8 @@ DEFAULT_CONFIG = {
                    "max_active_jobs_per_machine": 1,
                    # per-kind lease deadlines (s): a job still running past its deadline is re-queued (or failed)
                    "deadlines_s": {"extract": 180, "recheck": 300, "ocr": 60, "summarize": 120, "embed": 60,
-                                   "illustrate": 300, "code": 240, "tokbench": 300, "reset_warmup": 600}},
+                                   "illustrate": 300, "code": 240, "tokbench": 300, "reset_warmup": 600,
+                                   "task": 420}},
     "models": {"text": "qwen2.5:1.5b-instruct", "image": "qwen3-vl:2b-instruct"},
     "generation": {"temperature": 0, "seed": 42, "num_ctx": 2048, "num_predict": 1024, "keep_alive": "24h"},
     # per-capability overrides: scanned images cost ~1,300-1,500 prompt tokens, so vision jobs need a bigger window

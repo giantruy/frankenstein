@@ -271,11 +271,20 @@ class Hub:
                 self.cond.wait(min(remaining, 2.0))
 
     def _job_payload(self, j: dict, lease: dict) -> dict:
+        if j["kind"] == "task":
+            from . import general as G
+            run = self.runs.get(j["run_id"]) or {}
+            t = (j.get("payload") or {}).get("task") or {}
+            units = run.get("units", {})
+            src = [(u, units[u].get("text") or "") for u in (t.get("unit_ids") or t.get("auto_units") or []) if u in units]
+            deps = [(d, (run.get("general") or {}).get("results", {}).get(d) or {}) for d in t.get("depends_on") or []]
+            j = {**j, "messages": G.task_prompt(t, src, deps), "sources": [u for u, _ in src]}
         if j["kind"] == "summarize" and j.get("unit_kind") == "image":
             u = (self.runs.get(j["run_id"]) or {}).get("units", {}).get(j["unit_id"]) or {}
             j = {**j, "unit_text": u.get("text") or ""}
         p = {k: j.get(k) for k in ("id", "short", "kind", "run_id", "unit_id", "task", "capability", "model",
-                                   "schema", "prompt", "recheck", "unit_kind", "unit_text", "source_path")}
+                                   "schema", "prompt", "recheck", "unit_kind", "unit_text", "source_path", "messages",
+                                   "sources")}
         p["lease_id"] = lease["id"]
         p["deadline_s"] = j.get("timeout_s")
         if j["kind"] in ("extract", "recheck") and j.get("unit_kind") == "image":  # read the OCR text of the scan
@@ -346,6 +355,8 @@ class Hub:
             run = self.runs.get(j["run_id"])
             if run is not None and j["kind"] in ("extract", "recheck"):
                 self._commit_findings(run, j, body, h)
+            if run is not None and j["kind"] == "task":
+                self._store_task_result(run, j, body, wid)
             if run is not None and j["kind"] == "summarize":
                 out = body.get("output") or {}
                 run["units"][j["unit_id"]]["summary"] = {"text": out.get("summary"), "quote": out.get("quote"),
@@ -464,6 +475,8 @@ class Hub:
         coord = Coordinator(self.provider, self.cfg, self._coord_log(run))
         try:
             inventory = list(run["units"].values())
+            if run["options"].get("mode") == "general":
+                return self._pipeline_general(run, coord)
             # 1. plan ----------------------------------------------------------
             run["status"] = "planning"; T["plan_start"] = now()
             if run["options"].get("plan_file"):
@@ -743,6 +756,135 @@ class Hub:
                        f"coordinator, {len(run['recheck_candidates'])} recheck candidates, {len(run['missing'])} missing",
                        run_id=run["id"])
 
+    # ------------------------------------------------------------ general mode
+    def _store_task_result(self, run: dict, j: dict, body: dict, wid: str):
+        from .general import clean_text
+        res = {"device": wid, "model": body.get("model_reported"), "seconds": round(body.get("wall_s") or 0, 1),
+               "sources": j.get("sources") or ((j.get("payload") or {}).get("task") or {}).get("unit_ids"),
+               "gen_tps": ((body.get("ollama") or {}).get("gen_tps"))}
+        img = body.pop("image_b64", None)
+        if img:
+            d = os.path.join(RUNS_DIR, run["id"], "img")
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, f"{j['short']}.png"), "wb") as f:
+                f.write(base64.b64decode(img))
+            res["image_url"] = f"/runs/{run['id']}/img/{j['short']}.png"
+        else:
+            res["text"] = clean_text(body.get("output_text") or "")
+        run.setdefault("general", {}).setdefault("results", {})[j["short"]] = res
+
+    def _pipeline_general(self, run: dict, coord):
+        """Frontend question + files -> Gemma plans tasks -> devices work -> Gemma combines and answers."""
+        from . import general as G
+        from .coordinator import CoordinatorError
+        rid, T = run["id"], run["timing"]
+        inventory = list(run["units"].values())
+        caps = [c for c, dc in G.TASK_CAPS.items() if self._has_cap(dc)]
+        if not caps:
+            raise RuntimeError("no device is online for any task capability")
+        # 1. plan (Gemma) -----------------------------------------------------------
+        run["status"] = "planning"; T["plan_start"] = now()
+        ctx = {"units": [{"unit_id": u["unit_id"], "kind": u["kind"]} for u in inventory], "capabilities": caps}
+        if self.provider.offline:
+            plan = G.rules_plan(run["question"], inventory, caps)
+            coord.log("plan_general", {"state": "ok", "meta": {"provider": self.provider.label(), "model": "rules"}})
+        else:
+            plan, rec = coord._call("plan_general", G.plan_prompt(run["question"], inventory, caps),
+                                    G.GENERAL_PLAN_SCHEMA, lambda o: G.validate_plan(o, inventory, caps), context=ctx)
+            if rec.get("errors"):  # still invalid after the repair round: keep only tasks that can run
+                ids = set()
+                keep = []
+                for t in plan.get("tasks") or []:
+                    if t.get("capability") in caps and (t.get("instruction") or "").strip() and t.get("id") not in ids:
+                        ids.add(t["id"])
+                        keep.append(t)
+                units = set(run["units"])
+                for t in keep:
+                    t["unit_ids"] = [u for u in t.get("unit_ids") or [] if u in units]
+                    t["depends_on"] = [d for d in t.get("depends_on") or [] if d in ids and d != t["id"]]
+                plan["tasks"] = keep
+                self.event("plan", f"plan had validation errors after repair; kept {len(keep)} runnable tasks", run_id=rid)
+                if not keep:
+                    raise RuntimeError("Gemma produced no runnable task")
+        run["general"] = {"plan": plan, "results": {}, "caps": caps}
+        T["plan_end"] = now()
+        self.event("plan", f"Gemma planned {len(plan['tasks'])} tasks: " +
+                   ", ".join(f"{t['id']}={t['capability']}" for t in plan["tasks"]), run_id=rid)
+        # 2. OCR scanned files, then MiniLM picks passages for tasks that named none ---------------------------
+        run["status"] = "extracting"
+        ocr_ids = {u["unit_id"]: self._ocr_job(run, u) for u in inventory if u["kind"] == "image"}
+        needs_retrieval = [t for t in plan["tasks"] if not t.get("unit_ids") and t["capability"] in ("information", "writing", "reasoning")]
+        if needs_retrieval and inventory and self._has_cap("embed"):
+            if ocr_ids:
+                self._wait_jobs(list(ocr_ids.values()), timeout_s=self._deadline("ocr") * 2)
+            self._retrieve_for_tasks(run, needs_retrieval)
+        # 3. one job per task; dependencies wait for earlier tasks (and the OCR of the files they read) ------
+        jids = []
+        for t in plan["tasks"]:
+            jid = f"{rid}:{t['id']}"
+            deps = [f"{rid}:{d}" for d in t.get("depends_on") or []]
+            deps += [ocr_ids[u] for u in (t.get("unit_ids") or t.get("auto_units") or []) if u in ocr_ids
+                     and self.jobs[ocr_ids[u]]["state"] not in TERMINAL]
+            cap = G.TASK_CAPS[t["capability"]]
+            self.add_job(id=jid, short=t["id"], kind="task", run_id=rid, unit_id=None, task=t["instruction"],
+                         capability=cap, depends_on=deps, payload={"task": t, "prompt": t["instruction"]},
+                         model=self._cap_model(cap), priority=4)
+            run["jobs"].append(jid)
+            jids.append(jid)
+        self._wait_jobs(jids)
+        T["extract_end"] = now()
+        for jid in jids:
+            j = self.jobs[jid]
+            if j["state"] == "failed":
+                run["general"]["results"][j["short"]] = {"error": j.get("error"), "device": None}
+        # 4. combine (Gemma) ---------------------------------------------------------
+        run["status"] = "finalizing"; T["final_start"] = now()
+        results = run["general"]["results"]
+        try:
+            if self.provider.offline:
+                out = G.rules_combine(plan, results)
+            else:
+                out, rec = coord._call("combine", G.combine_prompt(run["question"], plan, results), G.COMBINE_SCHEMA,
+                                       lambda o: G.validate_combine(o, plan))
+        except CoordinatorError as e:
+            out = G.rules_combine(plan, results)
+            out["answer"] = f"GEMMA COULD NOT COMBINE ({str(e)[:120]}): the task outputs are shown as they are.\n\n" + out["answer"]
+            run["coordinator_fallback"] = ["combine"]
+        run["general"]["answer"] = out
+        T["final_end"] = now()
+        run["status"] = "done"; T["done"] = now()
+        self.event("run", f"run {rid} done in {T['done'] - T['submitted']:.1f}s ({len(results)} task results)", run_id=rid)
+
+    def _retrieve_for_tasks(self, run: dict, tasks: list[dict], top_k: int = 3):
+        units = [u for u in run["units"].values() if u.get("text")]
+        if not units:
+            return
+        texts = [u["text"][:1000] for u in units] + [t["instruction"] for t in tasks]
+        jid = f"{run['id']}:emb1"
+        self.add_job(id=jid, short="emb1", kind="embed", run_id=run["id"], unit_id=None, task="embed passages",
+                     capability="embed", priority=2, payload={"texts": texts}, model=self._cap_model("embed"))
+        run["jobs"].append(jid)
+        self._wait_jobs([jid], timeout_s=self._deadline("embed") * 2)
+        j = self.jobs[jid]
+        if j["state"] != "done":
+            self.event("retrieval", f"embedding failed ({j.get('error')}): tasks get the first files instead", run_id=run["id"])
+            for t in tasks:
+                t["auto_units"] = [u["unit_id"] for u in units[:top_k]]
+            return
+        vecs = (j["result"].get("output") or {}).get("vectors") or []
+        uv, qv = vecs[:len(units)], vecs[len(units):]
+
+        def cos(a, b):
+            na = sum(x * x for x in a) ** 0.5 or 1.0
+            nb = sum(x * x for x in b) ** 0.5 or 1.0
+            return sum(x * y for x, y in zip(a, b)) / (na * nb)
+        for t, v in zip(tasks, qv):
+            ranked = sorted(((cos(v, e), units[i]["unit_id"]) for i, e in enumerate(uv)), reverse=True)[:top_k]
+            t["auto_units"] = [u for _, u in ranked]
+            t["retrieval"] = [{"unit_id": u, "score": round(s, 3)} for s, u in ranked]
+        self.event("retrieval", f"MiniLM picked passages for {len(tasks)} tasks on {j['history'][-1]['worker']}",
+                   run_id=run["id"])
+
     def _maybe_illustrate(self, run: dict, plan: dict):
         prompt = plan.get("illustration_prompt")
         if not (self.cfg.get("illustration") or {}).get("enabled", True) or run["options"].get("illustration") is False:
@@ -969,6 +1111,8 @@ def make_handler(hub: Hub):
                         ids = hub.batches.get(parts[2], [])
                         return self._send(200, {"jobs": [_job_view(hub.jobs[i]) | {"result": hub.jobs[i]["result"]}
                                                          for i in ids]})
+                if parts[:1] == ["runs"] and len(parts) == 4 and parts[2] == "img":
+                    return self._file(os.path.join(RUNS_DIR, os.path.basename(parts[1]), "img", os.path.basename(parts[3])))
                 if parts[:1] == ["runs"] and len(parts) == 3 and parts[2] == "illustration.png":
                     return self._file(os.path.join(RUNS_DIR, os.path.basename(parts[1]), "illustration.png"))
                 if parts[:1] == ["runs"] and len(parts) == 4 and parts[2] == "src":

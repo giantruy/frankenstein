@@ -42,10 +42,18 @@ function render() {
   renderStages(run);
   renderTimeline(run);
   renderJobs(run);
-  renderEscalations(run);
-  renderRechecks(run);
-  renderAnswer(run);
-  renderFindings(run);
+  const general = (run.options || {}).mode === "general";
+  if (general) {
+    $("escalations").innerHTML = '<p class="muted">General mode: Gemma planned tasks instead of field extraction (see below).</p>';
+    $("rechecks").innerHTML = '<p class="muted">Not used in general mode.</p>';
+    $("findings").innerHTML = '<span class="muted">General mode: each task\'s output is shown in the answer panel.</span>';
+    renderGeneral(run);
+  } else {
+    renderEscalations(run);
+    renderRechecks(run);
+    renderAnswer(run);
+    renderFindings(run);
+  }
   renderEvents(run);
 }
 
@@ -369,13 +377,59 @@ async function startRun(body) {
 }
 $("runDemo").onclick = () => startRun({ question: $("question").value, packet: "demo" });
 $("runClub").onclick = () => startRun({ question: $("question").value, packet: "club" });
-$("runUpload").onclick = async () => {
+async function readFiles() {
   const fs = [...$("files").files];
-  if (!fs.length) return alert("Choose files first");
-  const files = await Promise.all(fs.map((f) => new Promise((res) => {
+  return Promise.all(fs.map((f) => new Promise((res) => {
     const rd = new FileReader();
     rd.onload = () => res({ name: f.name, data_b64: rd.result.split(",")[1] });
     rd.readAsDataURL(f);
   })));
+}
+$("runUpload").onclick = async () => {
+  const files = await readFiles();
+  if (!files.length) return alert("Choose files first");
   startRun({ question: $("question").value, files });
 };
+$("runAsk").onclick = async () => {
+  const q = $("question").value.trim();
+  if (!q) return alert("Type a question or task first");
+  const files = await readFiles();
+  startRun({ question: q, files, options: { mode: "general", illustration: false } });
+};
+
+// ---------------------------------------------------------------- general mode: plan -> device outputs -> answer
+function mdLite(s) {  // minimal, safe formatting: escape everything, then code fences, bold and line breaks
+  let h = esc(s || "");
+  h = h.replace(/```[a-zA-Z0-9]*\n([\s\S]*?)```/g, (m, c) => `<pre class="code">${c}</pre>`);
+  h = h.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/^#{1,4} (.*)$/gm, "<b>$1</b>");
+  return h.replace(/\n/g, "<br>");
+}
+
+function renderGeneral(run) {
+  const g = run.general || {}, plan = g.plan, res = g.results || {}, out = g.answer;
+  const jobOf = (tid) => run.jobs.find((j) => j.short === tid) || {};
+  let h = `<h2>Answer <span class="muted">· ${esc(run.coordinator || "")}</span></h2>`;
+  if ((run.coordinator_fallback || []).length) h += `<div class="warnings">Gemma could not combine the results: the task outputs are shown as they are.</div>`;
+  if (!plan) {
+    h += `<p class="muted">${run.status === "error" ? "Run failed: " + esc(run.error) : "Gemma is planning…"}</p>`;
+    $("answer").innerHTML = h; return;
+  }
+  h += out ? `<div class="general-answer">${mdLite(out.answer)}</div>` +
+      ((out.open_questions || []).length ? `<div class="section-label">Still open</div><ul>${out.open_questions.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>` : "")
+    : `<p class="muted">The devices are working; Gemma combines their outputs when they finish…</p>`;
+  h += `<div class="section-label">Gemma's plan: ${esc(plan.summary || "")}</div><div class="tasks">`;
+  for (const t of plan.tasks) {
+    const r = res[t.id] || {}, j = jobOf(t.id), last = (j.history || [])[(j.history || []).length - 1];
+    const srcs = (t.unit_ids && t.unit_ids.length ? t.unit_ids : t.auto_units || []);
+    h += `<details class="task" ${r.text || r.image_url ? "open" : ""}><summary><b class="mono">${esc(t.id)}</b> <span class="badge">${esc(t.capability)}</span>
+        <span class="state ${esc(j.state || "")}">${esc(j.state || "planned")}</span>
+        ${last ? `on <b>${esc(last.worker)}</b> <code>${esc(last.model || "")}</code>` : ""} ${r.seconds ? `· ${r.seconds} s` : ""}
+        ${(t.depends_on || []).length ? `<span class="muted">· uses ${t.depends_on.map(esc).join(", ")}</span>` : ""}</summary>
+      <div class="muted">Instruction: ${esc(t.instruction)}</div>
+      ${srcs.length ? `<div class="muted">Sources: ${srcs.map(esc).join(", ")}${t.auto_units ? " (picked by MiniLM)" : ""}</div>` : ""}
+      ${r.image_url ? `<img class="taskimg" src="${esc(r.image_url)}" alt="image from ${esc(t.id)}">` : ""}
+      ${r.text ? `<div class="taskout">${mdLite(r.text)}</div>` : ""}
+      ${r.error ? `<div class="warnings">Failed: ${esc(r.error)}</div>` : ""}</details>`;
+  }
+  $("answer").innerHTML = h + "</div>";
+}

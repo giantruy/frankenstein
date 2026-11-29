@@ -49,13 +49,13 @@ def post(url, body, headers, timeout):
         return 0, {"error": f"{type(e).__name__}: {e}"}
 
 
-def check_plan(content: str, ctx: dict) -> dict:
-    js = ("const {checkPlan}=require(process.argv[1]);let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{"
+def check_plan(content: str, ctx: dict, stage: str = "plan") -> dict:
+    js = ("const {checkPlan,checkGeneralPlan}=require(process.argv[1]);let d='';process.stdin.on('data',c=>d+=c);process.stdin.on('end',()=>{"
           "const x=JSON.parse(d);let p;try{p=JSON.parse(x.content)}catch(e){console.log(JSON.stringify({ok:false,errors:"
-          "['Gemma did not return valid JSON: '+e.message]}));return}const errors=checkPlan(p,x.ctx);"
+          "['Gemma did not return valid JSON: '+e.message]}));return}const errors=(x.stage==='plan_general'?checkGeneralPlan:checkPlan)(p,x.ctx);"
           "console.log(JSON.stringify({ok:errors.length===0,errors,checked_by:'n8n Code node (run by the EMULATOR with node)'}))})")
     r = subprocess.run(["node", "-e", js, os.path.join(ROOT, "n8n", "plan_check.js")],
-                       input=json.dumps({"content": content, "ctx": ctx}).encode(), capture_output=True, timeout=30)
+                       input=json.dumps({"content": content, "ctx": ctx, "stage": stage}).encode(), capture_output=True, timeout=30)
     return json.loads(r.stdout.decode() or "{}")
 
 
@@ -111,8 +111,8 @@ def main():
                 code, resp = post(base_url(d, s) + "/v1/chat/completions", body.get("request") or {},
                                   {"Authorization": f"Bearer {key(d['id'])}"}, min(body.get("timeout_ms", 300000), 900000) / 1000)
                 validation = None
-                if body.get("stage") == "plan" and code == 200:
-                    validation = check_plan(resp["choices"][0]["message"]["content"], body.get("context") or {})
+                if body.get("stage") in ("plan", "plan_general") and code == 200:
+                    validation = check_plan(resp["choices"][0]["message"]["content"], body.get("context") or {}, body["stage"])
                 print(f"{time.strftime('%H:%M:%S')} gemma {body.get('stage')} -> {code} ({time.time() - t0:.1f}s)"
                       + (f" n8n plan check: {validation}" if validation else ""), flush=True)
                 return self._send(200, {"status": code, "body": resp, "validation": validation})

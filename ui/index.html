@@ -21,17 +21,19 @@
 
 <main>
   <section class="panel submit" id="submitPanel">
-    <h2>Ask</h2>
-    <textarea id="question" rows="3">Create an event schedule that accounts for the venue rules and volunteer availability. Flag anything we still need to decide.</textarea>
+    <h2>Ask the cluster</h2>
+    <textarea id="question" rows="3" placeholder="Ask anything: a question, a writing task, code, math, an image... Attach files if it needs them.">Create an event schedule that accounts for the venue rules and volunteer availability. Flag anything we still need to decide.</textarea>
     <div class="row">
       <input type="file" id="files" multiple accept=".txt,.eml,.md,.pdf,.png,.jpg,.jpeg">
-      <button id="runUpload">Upload &amp; run</button>
-      <span class="or">or</span>
-      <button id="runClub" class="primary">Run the club packet (24 pages)</button>
-      <button id="runDemo">Vision demo packet</button>
+      <button id="runAsk" class="primary">Ask the cluster</button>
+      <span class="or">· event-brief demos:</span>
+      <button id="runUpload">Event brief from files</button>
+      <button id="runDemo">Scanned-form demo packet</button>
+      <button id="runClub">Club packet (24 pages)</button>
     </div>
-    <p class="hint">Club packet: 8 emails, a 5-page venue PDF, 3 event notices, 3 budget pages, 5 volunteer sign-ups. Text only, all fictional.
-      Vision demo: 4 emails, 2 venue pages, 3 scanned forms (needs the vision model).</p>
+    <p class="hint"><b>Ask the cluster:</b> Gemma reads your request (and files), splits it into tasks for the devices
+      (information, writing, code, reasoning, image), the devices work in parallel, and Gemma combines their outputs.
+      <b>Event-brief demos:</b> the cited schedule pipeline (extraction, code checks, rechecks) on fictional packets.</p>
   </section>
 
   <section class="panel stages" id="stages"></section>

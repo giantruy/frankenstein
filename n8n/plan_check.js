@@ -39,4 +39,21 @@ function checkPlan(plan, ctx) {
   for (const n of graph.keys()) if (visit(n)) { errors.push('dependency cycle'); break; }
   return errors;
 }
-if (typeof module !== 'undefined') module.exports = { checkPlan };
+// General mode (any question): tasks for capable devices, built by Gemma in the "plan_general" stage.
+function checkGeneralPlan(plan, ctx) {
+  const errors = [];
+  if (!plan || !Array.isArray(plan.tasks) || plan.tasks.length === 0) return ['plan.tasks must be a non-empty array'];
+  if (plan.tasks.length > 8) errors.push('too many tasks (max 8)');
+  const caps = new Set(ctx.capabilities || []);
+  const units = new Set((ctx.units || []).map(u => u.unit_id));
+  const ids = new Set(plan.tasks.map(t => t && t.id));
+  if (ids.size !== plan.tasks.length) errors.push('task ids are not unique');
+  for (const t of plan.tasks) {
+    if (!caps.has(t.capability)) errors.push(`${t.id}: capability ${JSON.stringify(t.capability)} has no online device`);
+    if (!t.instruction || !String(t.instruction).trim()) errors.push(`${t.id}: empty instruction`);
+    for (const u of t.unit_ids || []) if (!units.has(u)) errors.push(`${t.id}: unknown unit_id ${u}`);
+    for (const d of t.depends_on || []) if (!ids.has(d) || d === t.id) errors.push(`${t.id}: depends_on unknown task ${d}`);
+  }
+  return errors;
+}
+if (typeof module !== 'undefined') module.exports = { checkPlan, checkGeneralPlan };

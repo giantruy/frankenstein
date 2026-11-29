@@ -141,10 +141,11 @@ def gemma(cfg):
     svc = next(s for s in main["services"] if s["capability"] == "coordinate")
     plan_js = open(os.path.join(ROOT, "n8n", "plan_check.js"), encoding="utf-8").read().split("if (typeof module")[0]
     js = (plan_js + "\nconst req = $('Webhook').first().json.body || {};\nconst res = $json;\nlet validation = null;\n"
-          "if (req.stage === 'plan' && res.statusCode === 200) {\n"
+          "if ((req.stage === 'plan' || req.stage === 'plan_general') && res.statusCode === 200) {\n"
           "  let plan = null;\n  try { plan = JSON.parse(res.body.choices[0].message.content); }\n"
           "  catch (e) { validation = { ok: false, errors: ['Gemma did not return valid JSON: ' + e.message] }; }\n"
-          "  if (plan) { const errors = checkPlan(plan, req.context || {}); validation = { ok: errors.length === 0, errors, "
+          "  if (plan) { const errors = (req.stage === 'plan_general' ? checkGeneralPlan : checkPlan)(plan, req.context || {}); "
+          "validation = { ok: errors.length === 0, errors, "
           "checked_by: 'n8n Code node' }; }\n}\n"
           "return [{ json: { status: res.statusCode, body: res.body, validation } }];")
     url = f"={base_url(main, svc)}/v1/chat/completions"

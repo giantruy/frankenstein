@@ -20,6 +20,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.environ["FRANK_COORD_PROVIDER"] = "offline-rules"
+os.environ["FRANK_DEVICES"] = "none"  # never the real cluster
 OK = True
 
 

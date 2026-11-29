@@ -21,6 +21,32 @@
 >
 > The sections below describe the pipeline shared by both modes, and the single-laptop worker mode.
 
+## Ask the cluster (general mode)
+
+Frontend → Gemma → cluster → Gemma → answer. Type any request on the job board (`http://<main-laptop>:8700/`),
+attach files if needed, and click **Ask the cluster**:
+
+1. **Plan (Gemma, through n8n).** Gemma splits the request into 1–6 short tasks and gives each a capability.
+   The plan only offers capabilities whose device is online. n8n's Code node checks the plan, and the dispatcher
+   checks it again, before anything runs.
+
+   | capability | runs on | device |
+   |---|---|---|
+   | information | Qwen2.5-1.5B-Instruct | Pi |
+   | writing | LFM2.5-1.2B-Instruct | macbian |
+   | code | Qwen2.5-Coder-1.5B | coder |
+   | reasoning | LFM2.5-1.2B-Thinking | Thinking device |
+   | image | SD-Turbo | SD device |
+
+2. **Work (the cluster).** Attached scanned images are OCR'd first (PP-OCRv6). MiniLM picks the most relevant passages
+   for tasks that didn't name their files. Independent tasks run in parallel on their devices. A task that depends
+   on another receives that task's output.
+3. **Combine (Gemma).** Gemma merges every output into one answer, fixes obvious small-model slips, and lists anything
+   still open. If Gemma fails here, the raw task outputs are shown, labelled as such.
+
+The answer panel shows the plan, and each task's device, model, time, sources and output (text or image).
+The timeline shows which devices worked at the same time. Code: `frankenstein/general.py`. Test: `py tests/test_general.py`.
+
 The question the demo answers: **can two retired 4 GB laptops extract correct, cited facts from the same batch of
 documents faster than one laptop can?**
 

@@ -33,7 +33,7 @@ def post(path, body):
 
 
 def main():
-    env = {**os.environ, "FRANK_COORD_PROVIDER": "offline-rules", "PYTHONUNBUFFERED": "1"}
+    env = {**os.environ, "FRANK_COORD_PROVIDER": "offline-rules", "PYTHONUNBUFFERED": "1", "FRANK_DEVICES": "none"}
     cfg_path = os.path.join(ROOT, "tests", "faults.config.json")
     with open(cfg_path, "w") as f:
         json.dump({"dispatcher": {"heartbeat_timeout_s": 6}}, f)
@@ -96,6 +96,7 @@ def test_duplicate_discard() -> bool:
     """In-process: A's lease is lost, B re-runs and commits, then A's late result arrives -> discarded, no duplicates."""
     sys.path.insert(0, ROOT)
     os.environ["FRANK_COORD_PROVIDER"] = "offline-rules"
+    os.environ["FRANK_DEVICES"] = "none"  # never the real cluster
     from frankenstein.common import load_config
     from frankenstein.dispatcher import Hub
     hub = Hub(load_config())

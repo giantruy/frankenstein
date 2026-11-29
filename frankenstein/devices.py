@@ -46,6 +46,8 @@ class DeviceUnreachable(DeviceError):
 
 # ------------------------------------------------------------------ config
 def load_devices(path: str | None = None) -> dict | None:
+    if (os.environ.get("FRANK_DEVICES") or "").lower() == "none":  # tests: never touch the real cluster
+        return None
     path = path or os.environ.get("FRANK_DEVICES") or os.path.join(ROOT, "config", "devices.json")
     if not os.path.exists(path):
         return None
@@ -210,6 +212,23 @@ def _last_json(text: str):
     raise ValueError("no JSON object in the reply")
 
 
+def _image_b64(data) -> str | None:
+    """Base64 PNG from the common image-API shapes: {image_b64}, {image}, {images: [..]}, {data: [{b64_json}]}."""
+    if not isinstance(data, dict):
+        return None
+    for k in ("image_b64", "image", "b64_json", "base64"):
+        if isinstance(data.get(k), str) and len(data[k]) > 100:
+            return data[k].split(",", 1)[-1]
+    imgs = data.get("images") or data.get("data") or []
+    if imgs:
+        x = imgs[0]
+        if isinstance(x, str):
+            return x.split(",", 1)[-1]
+        if isinstance(x, dict):
+            return _image_b64(x)
+    return None
+
+
 def chat_body(messages, schema=None, gen=None, max_tokens=None, grammar=True, model=None) -> dict:
     gen = gen or {}
     body = {"messages": messages, "temperature": gen.get("temperature", 0), "seed": gen.get("seed", 42),
@@ -342,6 +361,21 @@ class DeviceExecutor:
             r["output"] = clean_output(r["output"])
             r["raw"] = r.pop("output_text")[:4000]
             return r
+        if kind == "task":
+            if cap == "illustrate":
+                prompt = (job.get("payload") or {}).get("prompt") or job.get("task")
+                code, data = self.relay.call(self.d, svc, "/generate", {"prompt": prompt}, timeout)
+                b64 = _image_b64(data)
+                if code != 200 or not b64:
+                    raise DeviceError(f"image HTTP {code}: {str(data)[:200]}")
+                return {"output": None, "image_b64": b64, "model_reported": (data or {}).get("model") or svc.get("model"),
+                        "ollama": None}
+            thinking = cap == "check"
+            max_tok = {"code": 1024, "check": 1536}.get(cap, 768)
+            code, data = self.relay.call(self.d, svc, "/v1/chat/completions",
+                                         chat_body(job["messages"], None, gen, max_tok, grammar=False,
+                                                   model=svc.get("model")), timeout)
+            return chat_result(code, data, want_json=False, thinking=thinking)
         if kind == "summarize":
             schema = {"type": "object", "properties": {"summary": {"type": "string"}, "quote": {"type": "string"}},
                       "required": ["summary", "quote"]}
@@ -382,9 +416,9 @@ class DeviceExecutor:
                                                                      "steps": p.get("steps", 1), "width": p.get("width", 512),
                                                                      "height": p.get("height", 512), "seed": p.get("seed", 42)},
                                          timeout)
-            if code != 200 or not data.get("image_b64"):
+            if code != 200 or not _image_b64(data):
                 raise DeviceError(f"image HTTP {code}: {str(data)[:200]}")
-            return {"output": {"seconds": data.get("seconds")}, "image_b64": data["image_b64"],
+            return {"output": {"seconds": data.get("seconds")}, "image_b64": _image_b64(data),
                     "model_reported": data.get("model") or svc.get("model"), "ollama": None,
                     "simulated": bool(data.get("simulated"))}
         if kind == "reset_warmup":
