@@ -7,4 +7,9 @@ rem Uses the main laptop's key (secrets\main.key), like Gemma.
 cd /d "%~dp0.."
 set "BACKEND=%~1"
 if "%BACKEND%"=="" set "BACKEND=duckduckgo"
+rem Restarts by itself if it ever stops unexpectedly. Ctrl+C, then Y, stops it.
+:run
 py -m services.web_server --host 127.0.0.1 --port 8095 --key-file secrets\main.key --backend %BACKEND%
+echo Web search stopped (exit code %errorlevel%). Restarting in 5 seconds; press Ctrl+C to stop.
+timeout /t 5 /nobreak >nul
+goto run

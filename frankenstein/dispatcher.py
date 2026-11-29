@@ -12,7 +12,6 @@ import json
 import mimetypes
 import os
 import re
-import shutil
 import threading
 import time
 import traceback
@@ -34,6 +33,24 @@ CHATS_DIR = os.path.join(RUNS_DIR, "_chats")
 CHAT_TURNS = 6           # earlier turns Gemma sees (newest first are kept)
 CHAT_ANSWER_CHARS = 1500  # per earlier answer, so the history fits Gemma's context
 CHAT_MAX_FILES = 12       # files carried over from earlier turns of the chat
+KEEP_FINISHED_S = 1800    # finished runs leave memory after this (dispatcher.keep_finished_runs_s); they stay on disk
+STATE_RUNS = 200          # newest runs listed by /api/state (the run picker); older ones open by id
+
+
+def atomic_write_json(path: str, obj, indent: int | None = 1):
+    """Write JSON so a crash or power cut never leaves a half-written file: temp file in the same folder, then
+    an atomic rename over the old one."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.{uuid.uuid4().hex[:8]}.tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(obj, f, indent=indent, default=str)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
 # Parallel overflow: when no device of a job's own capability is free, an idle device whose chat model can do the same
 # kind of work takes it (in this order), so independent jobs run side by side instead of queueing on one device.
 # Override with dispatcher.overflow in the config ({} turns it off). OCR, images and embeddings never overflow.
@@ -55,15 +72,18 @@ class Hub:
         self.provider = make_provider(cfg)
         ov = cfg.get("dispatcher", {}).get("overflow")
         self.overflow: dict[str, list[str]] = DEFAULT_OVERFLOW if ov is None else ov
-        self.archived: dict[str, dict] = {}  # finished runs from earlier dispatcher sessions (read-only)
+        # finished runs (earlier sessions + ones moved out of memory): only a small index lives in memory; the full
+        # view is read from runs/<id>/run.json when someone opens it (a few recent ones cached)
+        self.archived: dict[str, dict] = {}  # id -> {id, status, question, submitted}
+        self._archive_cache: collections.OrderedDict = collections.OrderedDict()
         if os.path.isdir(RUNS_DIR):
             for rid in os.listdir(RUNS_DIR):
                 p = os.path.join(RUNS_DIR, rid, "run.json")
                 if os.path.exists(p):
                     try:
                         with open(p, encoding="utf-8") as f:
-                            self.archived[rid] = json.load(f)
-                    except (OSError, ValueError):
+                            self._index_archived(json.load(f))
+                    except (OSError, ValueError, KeyError):
                         pass
         self.chats: dict[str, dict] = {}  # conversations: {id, title, created, updated, runs: [run ids]}
         if os.path.isdir(CHATS_DIR):
@@ -139,6 +159,7 @@ class Hub:
         self.event("worker", f"{wid} {'enabled' if enabled else 'paused'} for scheduling", worker=wid)
 
     def _reaper(self):
+        self._last_gc = now()
         while True:
             time.sleep(1)
             timeout = self.cfg["dispatcher"]["heartbeat_timeout_s"]
@@ -157,6 +178,32 @@ class Hub:
                     limit = j.get("timeout_s") or job_timeout
                     if j["state"] == "leased" and now() - j["lease"]["started"] > limit:
                         self._requeue(j, f"lease timed out after {limit}s")
+                if now() - self._last_gc > 60:
+                    self._last_gc = now()
+                    self._gc_finished()
+
+    def _gc_finished(self):
+        """Memory stays flat on a long-running dispatcher: a run finished more than keep_finished_runs_s ago moves
+        to the read-only archive (the same view as its saved run.json) and its jobs leave the queue. Batches the
+        benchmark polls go the same way once all their jobs are finished. Call with self.lock held."""
+        keep = float(self.cfg["dispatcher"].get("keep_finished_runs_s", KEEP_FINISHED_S))
+        cutoff = now() - keep
+        for rid, run in list(self.runs.items()):
+            if run["status"] not in ("done", "error") or run.get("finished_at", now()) > cutoff:
+                continue
+            ids = run["jobs"] + [r["job_id"] for r in run["rechecks"]] + ([run["illustration_job"]] if run.get("illustration_job") else [])
+            if any(i in self.jobs and self.jobs[i]["state"] not in TERMINAL for i in ids):
+                continue  # e.g. an optional illustration still drawing
+            self._index_archived(json.loads(json.dumps(self.run_view(run), default=str)))  # run.json is on disk already
+            for i in ids:
+                self.jobs.pop(i, None)
+            del self.runs[rid]
+        for bid, ids in list(self.batches.items()):
+            js = [self.jobs[i] for i in ids if i in self.jobs]
+            if all(j["state"] in TERMINAL for j in js) and all(j["created"] < cutoff for j in js):
+                for i in ids:
+                    self.jobs.pop(i, None)
+                del self.batches[bid]
 
     def device_down(self, wid: str, why: str, refund: bool = False):
         """A LAN device stopped answering: mark it offline now and give its leased job back to the queue.
@@ -690,6 +737,7 @@ class Hub:
             traceback.print_exc()
             self.event("error", f"run {rid} failed: {e}", run_id=rid)
         finally:
+            run["finished_at"] = now()  # memory clean-up counts from here
             self._save(run)
 
     def _ocr_job(self, run: dict, u: dict, again: bool = False) -> str:
@@ -1054,11 +1102,9 @@ class Hub:
 
     def _save(self, run):
         try:
-            path = os.path.join(RUNS_DIR, run["id"], "run.json")
             with self.lock:
                 snap = json.loads(json.dumps(self.run_view(run), default=str))
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(snap, f, indent=1)
+            atomic_write_json(os.path.join(RUNS_DIR, run["id"], "run.json"), snap)
         except Exception as e:
             print("save failed", e)
 
@@ -1068,12 +1114,35 @@ class Hub:
         with self.lock:
             if rid in self.runs:
                 return self.run_view(self.runs[rid])
-            return self.archived.get(rid)
+            return self._archived_view(rid)
+
+    def _index_archived(self, view: dict):
+        self.archived[view["id"]] = {"id": view["id"], "status": view["status"], "question": view.get("question", ""),
+                                     "submitted": view["timing"]["submitted"]}
+        self._archive_cache[view["id"]] = view
+        self._archive_cache.move_to_end(view["id"])
+        while len(self._archive_cache) > 30:
+            self._archive_cache.popitem(last=False)
+
+    def _archived_view(self, rid: str) -> dict | None:
+        """A finished run's full view: from the small cache, else from runs/<id>/run.json."""
+        if rid not in self.archived:
+            return None
+        with self.lock:
+            if rid in self._archive_cache:
+                self._archive_cache.move_to_end(rid)
+                return self._archive_cache[rid]
+        try:
+            with open(os.path.join(RUNS_DIR, os.path.basename(rid), "run.json"), encoding="utf-8") as f:
+                view = json.load(f)
+        except (OSError, ValueError):
+            return None
+        with self.lock:
+            self._index_archived(view)
+        return view
 
     def _save_chat(self, chat: dict):
-        os.makedirs(CHATS_DIR, exist_ok=True)
-        with open(os.path.join(CHATS_DIR, f"{chat['id']}.json"), "w", encoding="utf-8") as f:
-            json.dump(chat, f, indent=1)
+        atomic_write_json(os.path.join(CHATS_DIR, f"{chat['id']}.json"), chat)
 
     def chat_context(self, chat_id: str | None, question: str, new_files: list[tuple[str, bytes]]):
         """Find or start the chat for a new message. Returns (chat, history, carried files): history = the earlier
@@ -1153,12 +1222,13 @@ class Hub:
                 workers.append({**w, "age_s": round(now() - w["last_seen"], 1),
                                 "current": _job_view(cj) if cj else None})
             runs = [{"id": r["id"], "status": r["status"] + " (saved)", "question": r["question"][:80],
-                     "submitted": r["timing"]["submitted"]} for r in self.archived.values() if r["id"] not in self.runs]
+                     "submitted": r["submitted"]} for r in self.archived.values() if r["id"] not in self.runs]
             runs += [{"id": r["id"], "status": r["status"], "question": r["question"][:80],
                       "submitted": r["timing"]["submitted"]} for r in self.runs.values()]
             runs.sort(key=lambda r: r["submitted"])
+            runs = runs[-STATE_RUNS:]  # the picker needs the recent ones; older runs still open by id
             if run_id and run_id not in self.runs and run_id in self.archived:
-                view = self.archived[run_id]
+                view = self._archived_view(run_id)
             else:
                 run = self.runs.get(run_id) if run_id else (max(self.runs.values(), key=lambda r: r["timing"]["submitted"])
                                                             if self.runs else None)
@@ -1252,8 +1322,8 @@ def host_allowed(host_header: str | None, extra: list[str]) -> bool:
     return h in names or h.endswith(".localhost")
 
 
-PUBLIC_PATHS = {"/welcome", "/ui/welcome.js", "/login", "/ui/login.js", "/ui/theme.css", "/ui/ask.css", "/ui/auth.js",
-                "/api/login", "/api/whoami"}
+PUBLIC_PATHS = {"/welcome", "/ui/welcome.js", "/login", "/ui/login.js", "/ui/theme.css", "/ui/theme.js", "/ui/ask.css",
+                "/ui/auth.js", "/api/login", "/api/whoami"}
 
 
 def make_handler(hub: Hub):
@@ -1502,6 +1572,16 @@ def make_handler(hub: Hub):
     return H
 
 
+class QuietServer(ThreadingHTTPServer):
+    """A browser closing its connection (tab closed, page reloaded mid-poll) is normal, not a crash: no traceback."""
+
+    def handle_error(self, request, client_address):
+        import sys
+        if isinstance(sys.exc_info()[1], (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, TimeoutError)):
+            return
+        super().handle_error(request, client_address)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Frankenstein dispatcher + job board")
     ap.add_argument("--host"); ap.add_argument("--port", type=int); ap.add_argument("--config")
@@ -1516,7 +1596,7 @@ def main():
     if dcfg:
         hub.devices_cfg = dcfg
         start_executors(hub, dcfg)
-    srv = ThreadingHTTPServer((host, port), make_handler(hub))
+    srv = QuietServer((host, port), make_handler(hub))
     srv.daemon_threads = True
     print(f"Frankenstein dispatcher on http://{host}:{port}  coordinator={hub.provider.label()}  models={cfg['models']}")
     srv.serve_forever()

@@ -32,20 +32,11 @@ let sending = false;
 let allChats = [];
 let drawnTurns = 0;
 
-// ---------------------------------------------------------------- theme: system / light / dark / frankenstein (remembered)
-const THEMES = ["system", "light", "dark", "frankenstein"];
-let theme = localStorage.getItem("frank-theme") || "system";
-if (!THEMES.includes(theme)) theme = "system";
-const media = matchMedia("(prefers-color-scheme: dark)");
-function applyTheme() {
-  const cl = document.documentElement.classList;
-  cl.toggle("frank", theme === "frankenstein");
-  cl.toggle("dark", theme === "dark" || (theme === "system" && media.matches));
-  $("themeLabel").textContent = "Theme: " + theme;
-}
-media.addEventListener("change", applyTheme);
-$("themeBtn").onclick = () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]; localStorage.setItem("frank-theme", theme); applyTheme(); };
-applyTheme();
+// ---------------------------------------------------------------- theme (theme.js): system / light / dark / frankenstein
+const showTheme = () => { $("themeLabel").textContent = "Theme: " + window.frankTheme.name; };
+document.addEventListener("frank-theme", showTheme);
+$("themeBtn").onclick = () => window.frankTheme.cycle();
+showTheme();
 
 // ---------------------------------------------------------------- sidebar: hidden on desktop by choice, slides over on phones
 const narrow = () => matchMedia("(max-width: 900px)").matches;

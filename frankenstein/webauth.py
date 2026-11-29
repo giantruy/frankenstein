@@ -94,14 +94,17 @@ class Auth:
         if not rec:
             return None, "login is not set up"
         with self.lock:
-            cnt, until = self.fails.get(ip, [0, 0])
+            cnt, until = self.fails.get(ip, [0, 0, 0])[:2]
             if until > time.time():
                 return None, f"too many wrong passwords: wait {int(until - time.time()) + 1} s"
         if not isinstance(pw, str) or not pw or len(pw) > 1024 or not check_password(pw, rec):
             with self.lock:
                 cnt += 1
                 wait = min(900, 30 * 2 ** (cnt - 5)) if cnt >= 5 else 0
-                self.fails[ip] = [cnt, time.time() + wait]
+                self.fails[ip] = [cnt, time.time() + wait, time.time()]
+                if len(self.fails) > 1000:  # bounded: forget addresses quiet for an hour (lockouts last <= 15 min)
+                    cutoff = time.time() - 3600
+                    self.fails = {k: v for k, v in self.fails.items() if v[-1] > cutoff}
             return None, "wrong password"
         token = secrets.token_urlsafe(32)
         with self.lock:

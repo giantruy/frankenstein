@@ -1,10 +1,6 @@
 "use strict";
 // Welcome page before sign-in. The button goes to the sign-in page (then back to where you were going), or straight
 // in when you are already signed in or no password is set.
-// same theme as the chat (saved choice, else the system's)
-const mode = localStorage.getItem("frank-theme") || "system";
-document.documentElement.classList.toggle("frank", mode === "frankenstein");
-document.documentElement.classList.toggle("dark", mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches));
 
 (async () => {
   const n = new URLSearchParams(location.search).get("next") || "/";

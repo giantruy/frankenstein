@@ -11,20 +11,11 @@ const dur = (a, b) => (a && b ? fmtS(b - a) : "");
 const fmtS = (s) => (s >= 90 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${s.toFixed(s < 10 ? 1 : 0)} s`);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-// theme: the same saved choice as the chat (system / light / dark / frankenstein)
-const THEMES = ["system", "light", "dark", "frankenstein"];
-let theme = localStorage.getItem("frank-theme") || "system";
-if (!THEMES.includes(theme)) theme = "system";
-const media = matchMedia("(prefers-color-scheme: dark)");
-function applyTheme() {
-  document.documentElement.classList.toggle("frank", theme === "frankenstein");
-  document.documentElement.classList.toggle("dark", theme === "dark" || (theme === "system" && media.matches));
-  $("themeLabel").textContent = "Theme: " + theme;
-  if (S) render();  // the timeline reads colours from the theme
-}
-media.addEventListener("change", applyTheme);
-$("themeBtn").onclick = () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]; localStorage.setItem("frank-theme", theme); applyTheme(); };
-applyTheme();
+// theme (theme.js): the same saved choice as the chat; the timeline reads its colours from it, so redraw on change
+const showTheme = () => { $("themeLabel").textContent = "Theme: " + window.frankTheme.name; if (S) render(); };
+document.addEventListener("frank-theme", showTheme);
+$("themeBtn").onclick = () => window.frankTheme.cycle();
+showTheme();
 
 async function tick() {
   try {

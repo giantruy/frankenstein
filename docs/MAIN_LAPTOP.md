@@ -52,7 +52,13 @@ In its own window, and leave it open:
 ```powershell
 .\scripts\start_main.ps1
 ```
-The board is at http://localhost:8700/. Every device that answers turns green. The OCR device should already be green.
+Where PowerShell scripts are blocked, use `scripts\start_main.cmd` instead (it also restarts the dispatcher by itself
+if it stops). The chat is at http://localhost:8700/ and the machines at http://localhost:8700/board: every device that
+answers turns green. The OCR device should already be green.
+
+Optional, in their own windows:
+- **Web search:** `scripts\start_web.cmd` (DuckDuckGo; see the README for SearXNG or Brave).
+- **Password for the web UI** (once): `py tools\set_password.py`. Without one, anyone on the network can use the chat.
 
 ## 6. Check the OCR device from here
 ```powershell
@@ -82,5 +88,8 @@ py tools\build_n8n.py
 
 ## Windows that stay open on this laptop
 1. Gemma (`start_gemma.ps1`)
-2. n8n (`n8n start`)
-3. Dispatcher and board (`start_main.ps1`)
+2. n8n (`n8n start`, or `n8n.cmd start` where PowerShell scripts are blocked)
+3. Dispatcher and web UI (`start_main.ps1` / `start_main.cmd`)
+4. Web search, if used (`start_web.cmd`)
+
+Day-to-day operation (data, backups, restarts, disk space): [ARCHITECTURE.md](ARCHITECTURE.md#operations).

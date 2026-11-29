@@ -1,5 +1,11 @@
 # Frankenstein: judge walkthrough (about 5 minutes)
 
+> **Note (2026-11-29):** the web UI is now a chat (`/`) plus **Machine details** (`/board`). The event-brief panels this
+> walkthrough mentions (Findings, the source viewer, Coordinator rechecks, Code checks → escalations) and the packet
+> buttons were removed from the UI. The event-brief pipeline itself still runs: start a packet with
+> `py -m frankenstein.submit --packet club` (or `demo`), watch the machines and timeline on `/board`, and read the
+> full trace (findings, quotes, checks, escalations, rechecks, brief) in `runs/<run id>/run.json`.
+
 **The question:** can two retired 4 GB laptops extract correct, cited facts from the same batch faster than one can?
 Each laptop keeps a 1.5B model warm and reads one page at a time. Code checks the routine facts. A cloud model only
 judges what code cannot settle.

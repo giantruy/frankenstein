@@ -114,7 +114,7 @@ Allow each port through the device's firewall for the main laptop's address only
    In the n8n editor, open the **Frankenstein** workflow (all three webhooks: device-call, gemma, run). Confirm each node shows its credential, then **activate** it. If the older split "Frankenstein ·" workflows are still active, deactivate them first: they use the same webhook paths.
 3. **Dispatcher and job board:**
    ```powershell
-   .\scripts\start_main.ps1
+   .\scripts\start_main.ps1     # or scripts\start_main.cmd where PowerShell scripts are blocked (it also restarts by itself)
    ```
    The board is at `http://<main-ip>:8700/`. Each device card turns green when its `/health` answers.
 4. **Smoke test** (all seven capabilities plus Gemma, through n8n). The coding and image tests run here, separately from the event demo:
@@ -125,7 +125,7 @@ Allow each port through the device's firewall for the main laptop's address only
    ```powershell
    Invoke-RestMethod -Method Post http://127.0.0.1:5678/webhook/frankenstein/run -Headers @{ "X-Frankenstein-Key" = $env:FRANK_N8N_WEBHOOK_KEY } -ContentType application/json -Body '{"packet":"demo","question":"Propose an event schedule that accounts for the venue rules and volunteer availability. Flag open decisions."}'
    ```
-   You can also click **Vision demo packet** on the board.
+   Or from the main laptop: `py -m frankenstein.submit --packet demo`, then watch it on `/board`.
 6. **Benchmark:**
    ```powershell
    py bench\bench.py --packet scored

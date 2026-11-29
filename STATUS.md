@@ -190,5 +190,6 @@ blank. A recheck value that fails a code check can no longer replace the origina
    `.\scripts\start_dispatcher.ps1` and `.\scripts\start_worker.ps1 -Dispatcher http://127.0.0.1:8700 -Ocr` (laptop A does the OCR).
 2. On laptop B, install Python and Ollama, copy `frankenstein/` and `scripts/`, and run
    `.\scripts\start_worker.ps1 -Dispatcher http://<A-ip>:8700 -Label "laptop B"`. The script pulls the model.
-3. On the board, check for two machine cards. Then click **Run the club packet** and confirm physical overlap > 0 s.
+3. On `/board`, check for two machine cards. Then run `py -m frankenstein.submit --packet club` and confirm physical
+   overlap > 0 s on the board's timeline.
 4. Run `py bench/bench.py --packet club` (about 10 min), then update the table above with the solo and cluster columns.

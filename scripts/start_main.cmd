@@ -12,5 +12,10 @@ set "FRANK_DEVICES=config\devices.json"
 set /p FRANK_N8N_WEBHOOK_KEY=<secrets\dispatcher-webhook.key
 curl.exe -s -o nul --max-time 3 http://127.0.0.1:5678/healthz || echo WARNING: n8n does not answer on :5678 yet
 curl.exe -s -o nul --max-time 3 http://127.0.0.1:8090/health || echo WARNING: Gemma llama-server does not answer on :8090 yet
-echo Job board: http://localhost:8700/
+echo Frankenstein: http://localhost:8700/
+rem Restarts by itself if it ever stops unexpectedly (runs and chats are saved on disk). Ctrl+C, then Y, stops it.
+:run
 py -m frankenstein.dispatcher
+echo The dispatcher stopped (exit code %errorlevel%). Restarting in 5 seconds; press Ctrl+C to stop.
+timeout /t 5 /nobreak >nul
+goto run

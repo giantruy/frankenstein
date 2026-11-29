@@ -95,8 +95,8 @@ sure of.
 - **Plain HTTP:** the dispatcher runs over HTTP, so on an untrusted network the password and cookie can be sniffed. Use
   it on a network you trust, or put it behind an HTTPS reverse proxy.
 
-Frontend → Gemma → cluster → Gemma → answer. Type any request on the job board (`http://<main-laptop>:8700/`),
-attach files if needed, and click **Ask the cluster**:
+Frontend → Gemma → cluster → Gemma → answer. Open `http://<main-laptop>:8700/`, sign in on the welcome page, then
+type a message in the chat (attach files if needed) and press Enter:
 
 1. **Plan (Gemma, through n8n).** Gemma splits the request into 1–6 short tasks and gives each a capability.
    The plan only offers capabilities whose device is online. n8n's Code node checks the plan, and the dispatcher
@@ -116,8 +116,12 @@ attach files if needed, and click **Ask the cluster**:
 3. **Combine (Gemma).** Gemma merges every output into one answer, fixes obvious small-model slips, and lists anything
    still open. If Gemma fails here, the raw task outputs are shown, labelled as such.
 
-The answer panel shows the plan, and each task's device, model, time, sources and output (text or image).
-The timeline shows which devices worked at the same time. Code: `frankenstein/general.py`. Test: `py tests/test_general.py`.
+Under each answer, "How each machine helped" shows each task's device, model, time and output (text or image).
+**Machine details** (`/board`) shows the machines, a timeline of which worked at the same time, every job and the
+event log. Code: `frankenstein/general.py`. Test: `py tests/test_general.py`.
+
+How the parts fit together, where data lives, and how to run and maintain the main laptop:
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 The question the demo answers: **can two retired 4 GB laptops extract correct, cited facts from the same batch of
 documents faster than one laptop can?**
@@ -223,7 +227,13 @@ In a second terminal:
 ```powershell
 .\scripts\start_worker.ps1 -Dispatcher http://127.0.0.1:8700 -Label "laptop A"
 ```
-Open `http://127.0.0.1:8700/` and click **Run the club packet (24 pages)**.
+Then send the club packet (24 pages) and watch it on `http://127.0.0.1:8700/board`:
+```powershell
+py -m frankenstein.submit --packet club
+```
+
+On Windows laptops where PowerShell scripts are blocked (execution policy), use the `.cmd` versions instead:
+`setup.cmd`, `scripts\start_main.cmd`, `scripts\start_web.cmd`.
 
 The default coordinator is the **Claude Code CLI** (`claude -p`, signed in to your Claude account). It is called
 with no tools, an empty working directory and a JSON schema.
@@ -332,16 +342,29 @@ Results go to `bench/results/<timestamp>-club.{json,md}`.
   - **Conflicting sources:** club packet through the real pipeline. Escalations carry reasons and both sources reach the brief.
   - **Unavailable image worker:** missing, failed preflight, or offline mid-job. In each case the run still finishes and the illustration shows as unavailable. A healthy image worker that connects later completes it.
 - `py tests/test_faults.py` covers worker disconnects, retries, and late or duplicate results, with no duplicate findings.
+- `py tests/test_general.py` covers general mode: planning, parallel tasks on different devices, dependencies, combining.
+- `py tests/test_devices.py` covers the LAN device layer: keys, one job at a time per device, deadlines, a device dying mid-batch.
+- `py tests/test_web_security.py` covers the web UI and API: headers, CSRF, DNS rebinding, uploads, the login, the welcome page.
+- `py tests/test_ops.py` covers long-running behaviour: atomic saves, finished runs leaving memory, the run list limit, quiet disconnects.
+
+Run them all:
+```powershell
+foreach ($t in 'test_workflow','test_faults','test_general','test_devices','test_web_security','test_ops') { py tests\$t.py }
+```
 
 ## Layout
 ```
-frankenstein/  dispatcher.py  worker.py  coordinator.py  checks.py  ocr_ppocr.py  providers.py  ingest.py  pdfmini.py  common.py
-models/ocr/    PP-OCRv6_tiny_det/, PP-OCRv6_tiny_rec/ (inference.onnx + inference.yml; downloaded by setup_ocr.ps1)
-ui/            job board (index.html, board.js, board.css), served by the dispatcher
+frankenstein/  dispatcher.py (queue, pipelines, web API)  general.py (chat mode)  devices.py (LAN devices)  webauth.py (login)
+               coordinator.py  providers.py  checks.py  ingest.py  pdfmini.py  ocr_ppocr.py  worker.py  submit.py  common.py
+services/      model services: ocr_server.py  embed_server.py  sd_turbo_server.py  web_server.py (web search)  authhttp.py
+ui/            welcome.html, login.html, ask.html (chat), index.html (machine details) + theme.css/theme.js shared themes
+n8n/           frankenstein.json (one workflow, built by tools/build_n8n.py)  plan_check.js
+config/        devices.example.json  frankenstein.cluster.json  n8n_auth.json      setup.py / setup.cmd / setup.sh: setup guide
+models/ocr/    PP-OCRv6_tiny_det/, PP-OCRv6_tiny_rec/ (inference.onnx + inference.yml; downloaded by setup)
 packets/       fictional inputs (club, demo, scored, _warmup)   answer_keys/  scoring only
-bench/         bench.py, frozen plans, results/                tools/  packet generator, scorer
-tests/         test_workflow.py, test_faults.py                docs/judge_walkthrough.md
-runs/          one folder per run: sources/ + run.json (full trace) + illustration.png (if made)
+bench/         bench.py, frozen plans, results/                tools/  keys, password, n8n build, smoke test, run pruning
+tests/         six suites (above)                              docs/  ARCHITECTURE.md  DEVICES.md  MAIN_LAPTOP.md
+runs/          one folder per run: sources/ + run.json (full trace); _chats/ conversations; _sessions.json sign-ins
 ```
 
 See [STATUS.md](STATUS.md) for what has been measured on real hardware and what still needs the second laptop.
