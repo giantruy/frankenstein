@@ -2,6 +2,36 @@
 
 **BCHacks Afterlife prototype: retired laptops put back to work as a small AI cluster.**
 
+## Set up with the guide (any machine)
+
+Run the setup guide on each computer. It asks a few questions, then installs, configures and writes a start script.
+
+| System | Run |
+|---|---|
+| Windows 10 / 11 | double-click `setup.cmd` (works even where PowerShell scripts are blocked) |
+| macOS, Linux, Raspberry Pi OS | `./setup.sh` |
+
+It asks for:
+1. **The operating system.** It detects it for you; confirm it.
+2. **The machine's role:**
+   - *Everything on this computer*: the easiest way to try Frankenstein.
+   - *Main laptop*: runs Gemma (the coordinator), n8n and the job board.
+   - *Model device*: serves models to the main laptop.
+3. **The models.** There are recommended picks for each job (coordinator, information, writing, code, reasoning,
+   retrieval, OCR, images), sized to the machine's free RAM.
+
+It then:
+- installs llama.cpp, n8n and the OCR or image packages (it asks before running each command);
+- downloads the models on first start;
+- writes `config/devices.json`, the keys and the n8n workflow, and imports the workflow.
+
+**Several machines:** run the guide on each device first. Each one writes a *device card*
+(`config/device-cards/<name>.json`). Copy every card to the main laptop's `config/device-cards/`, run the guide there,
+then copy each `secrets/<name>.key` back to its device.
+
+**Reproducible:** your answers are saved to `setup-answers.json` (no keys in it). To set up an identical machine:
+`python setup.py --answers setup-answers.json`. Add `--dry-run` to preview what would happen.
+
 > **Cluster mode (n8n + local Gemma + six LAN devices): see [docs/DEVICES.md](docs/DEVICES.md).**
 > - **Main laptop:** n8n and Gemma 4 E2B (llama.cpp). Gemma plans the jobs, reviews the findings, requests focused rechecks and writes the brief.
 > - **Devices:** seven capabilities over authenticated HTTP:

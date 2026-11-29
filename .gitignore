@@ -4,6 +4,11 @@ secrets/
 n8n-credentials*.json
 # your real device addresses (copy config/devices.example.json)
 config/devices.json
+# written by setup.py for THIS machine (addresses, paths): keep them local
+setup-answers.json
+config/device-cards/
+scripts/generated/
+config/*.bak-*
 # run records, benchmark results, test leftovers
 runs/
 bench/results/

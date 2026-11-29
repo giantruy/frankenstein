@@ -1,5 +1,8 @@
 # Main laptop: teammate checklist
 
+> **Easier:** run `setup.cmd` (Windows) or `./setup.sh` (macOS, Linux), pick **Main laptop**, and the guide does
+> steps 2–5 for you. The manual steps below are for reference and troubleshooting.
+
 The main laptop runs **n8n**, **Gemma 4 E2B** and the **dispatcher + job board**.
 You need two zips from the OCR laptop's owner (the person who ran `tools\make_keys.py`):
 - `Frankenstein-share.zip`: the code. No secrets in it.
