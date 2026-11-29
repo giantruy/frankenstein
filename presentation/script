@@ -1,0 +1,20 @@
+Slide 1, 0:00 to 0:15]
+Good morning. Every company has a corner full of old computers nobody knows what to do with. We asked: what if they weren't retired, but sent back onto the track? This is Frankenstein. Retired computers share AI work, on your own network.
+
+[Slide 2, 0:15 to 0:40]
+Here's the problem. When Windows 10 support ended, an estimated 240 million PCs were at risk of being scrapped, and most of them still work. That's like scrapping a good engine because the bodywork is out of date. And about 80% of a laptop's lifetime emissions come from making it, so keeping it running matters.
+
+[Slide 3, 0:40 to 1:05]
+So what does it run on today? A 2012 MacBook Air, an ordinary five-year-old laptop, and a Raspberry Pi. My favorite is the laptop in charge of everything, our main coordinating agent. It's ten years old and has just 2 gigabytes of memory. No new purchases.
+
+[Slides 4 and 5, 1:05 to 1:50]
+Think of a pit wall talking to a crew. One gateway, built in n8n, sends every job to the right machine. We have seven skills across six devices: extracting information, retrieving passages, writing, coding, reading scans, generating images, and reasoning with a recheck. Each device does what its small model is best at. The gateway only accepts approved skills, and anything unknown is rejected.
+
+[Slide 6, 1:50 to 2:15]
+Now, what matters to a business: control. By default, everything stays on your network. The planner is local, the models are local, and your documents never leave. If you want more power, you can swap in a cloud planner, but that's your call, because then prompts do leave the network. The gateway holds the keys either way.
+
+[Slides 7 and 8, 2:15 to 2:45]
+Here's why it scales. Add a device, add capacity. Our product theory is simple: link more devices, and the same system runs more models, faster. Idle office and garage computers become a private AI team. There's no new hardware and no per-token bill in local mode. And every answer links to its source, with code checking the facts, not only a model.
+
+[Slide 9, 2:45 to 3:00]
+It's alive. Retired computers share the work, and you get an answer you can verify. Thank you. We're happy to take questions.
