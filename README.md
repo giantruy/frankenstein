@@ -60,6 +60,18 @@ then copy each `secrets/<name>.key` back to its device.
 - **Storage:** chats are kept on the main laptop in `runs/_chats/`, so they open from any machine on the network and
   survive a restart. Find them in the side list, or start fresh with **New chat**.
 
+**Web security** (tested by `py tests/test_web_security.py`):
+- **Hardening:** pages are served with a strict Content-Security-Policy (no inline script), cannot be framed, and send
+  no referrer.
+- **CSRF:** the API accepts only same-origin JSON, so another website can't make your browser start runs, pause
+  machines or delete chats.
+- **DNS rebinding:** the dispatcher answers only to IP addresses, `localhost` and this machine's own names. If you open
+  the board by another name, add it to `dispatcher.allowed_hosts` in the config.
+- **Uploads:** attachments are limited to `.txt .eml .md .pdf .png .jpg .jpeg .webp` (64 MB per request). Uploaded
+  files are served back only as those types, and text is sandboxed, so an upload can never run script in the app.
+- **Not covered:** there is no login. Anyone who can reach port 8700 on your network can use the cluster and read its
+  chats, so keep the dispatcher on a network you trust.
+
 Frontend → Gemma → cluster → Gemma → answer. Type any request on the job board (`http://<main-laptop>:8700/`),
 attach files if needed, and click **Ask the cluster**:
 

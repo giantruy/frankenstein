@@ -10,6 +10,9 @@ const MACHINE = { pi5: "Raspberry Pi", debian4: "macbian", "win11-coder": "Coder
 const DOING = { information: "finding facts", writing: "writing", code: "coding", reasoning: "reasoning", image: "drawing" };
 const CAP_OF = { text: "information", summarize: "writing", code: "code", check: "reasoning", illustrate: "image", ocr: "ocr" };
 const name = (wid) => MACHINE[wid] || wid;
+const num = (v) => (Number.isFinite(Number(v)) ? String(Number(v)) : "?");  // server/worker numbers: never markup
+const ALLOWED = [".txt", ".eml", ".md", ".pdf", ".png", ".jpg", ".jpeg", ".webp"];  // same list as the dispatcher
+const MAX_MB = 40;
 const FINISHED = (st) => st === "done" || st === "error";
 
 const params = new URLSearchParams(location.search);
@@ -41,7 +44,7 @@ async function loadChats() {
   try { list = (await (await fetch("/api/chats")).json()).chats || []; } catch { return; }
   $("chatList").innerHTML = list.length ? list.map((c) =>
     `<li><a href="/?chat=${encodeURIComponent(c.id)}" class="${c.id === CHAT ? "current" : ""}" data-chat="${esc(c.id)}"
-       title="${esc(c.title)}">${esc(c.title)}<small>${c.turns} message${c.turns === 1 ? "" : "s"} · ${ago(c.updated)}</small></a></li>`).join("")
+       title="${esc(c.title)}">${esc(c.title)}<small>${num(c.turns)} message${c.turns === 1 ? "" : "s"} · ${esc(ago(c.updated))}</small></a></li>`).join("")
     : '<li class="empty">No chats yet.</li>';
   $("chatList").querySelectorAll("a[data-chat]").forEach((a) => a.onclick = (e) => { e.preventDefault(); openChat(a.dataset.chat); closeChats(); });
 }
@@ -98,7 +101,16 @@ function follow() {
 
 // ---------------------------------------------------------------- files
 $("addFiles").onclick = () => $("files").click();
-$("files").onchange = () => { files = files.concat([...$("files").files]); $("files").value = ""; drawFiles(); };
+$("files").onchange = () => {
+  const picked = [...$("files").files];
+  const bad = picked.filter((f) => !ALLOWED.some((x) => f.name.toLowerCase().endsWith(x)));
+  const big = picked.filter((f) => f.size > MAX_MB * 2 ** 20);
+  files = files.concat(picked.filter((f) => !bad.includes(f) && !big.includes(f)));
+  $("files").value = "";
+  drawFiles();
+  if (bad.length || big.length) alert([bad.length ? `Not attached (only ${ALLOWED.join(" ")}): ${bad.map((f) => f.name).join(", ")}` : "",
+    big.length ? `Too large (max ${MAX_MB} MB): ${big.map((f) => f.name).join(", ")}` : ""].filter(Boolean).join("\n"));
+};
 function drawFiles() {
   $("fileList").innerHTML = files.map((f, i) =>
     `<li>${esc(f.name)}<button type="button" aria-label="Remove ${esc(f.name)}" data-i="${i}">×</button></li>`).join("");
@@ -218,7 +230,7 @@ function howHTML(run) {
     const r = res[t.id] || {}, j = jobOf(t.id), last = (j.history || [])[(j.history || []).length - 1];
     const who = last ? `<b>${esc(name(last.worker))}</b> (${esc(last.model || "")})` : "not started";
     const body = r.image_url ? `<img src="${esc(r.image_url)}" alt="">` : r.text ? render(r.text) : r.error ? `<p class="status err">Failed: ${esc(r.error)}</p>` : "";
-    return `<div class="task"><div class="task-head">${who} ${esc(DOING[t.capability] || t.capability)}${r.seconds ? `, ${r.seconds} s` : ""}: ${esc(t.instruction)}</div><div class="task-body">${body}</div></div>`;
+    return `<div class="task"><div class="task-head">${who} ${esc(DOING[t.capability] || t.capability)}${r.seconds ? `, ${num(r.seconds)} s` : ""}: ${esc(t.instruction)}</div><div class="task-body">${body}</div></div>`;
   }).join("");
   return `<details class="how"><summary>How each machine helped${secs != null ? ` · ${secs} s` : ""}</summary>${rows}
     <p class="meta"><a href="/board?run=${esc(run.id)}">Machine details for this message</a></p></details>`;

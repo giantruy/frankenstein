@@ -6,6 +6,7 @@ let S = null;
 let lastRunsKey = "";
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = (v) => (Number.isFinite(Number(v)) ? String(Number(v)) : "?");  // worker-reported numbers: never markup
 const dur = (a, b) => (a && b ? fmtS(b - a) : "");
 const fmtS = (s) => (s >= 90 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${s.toFixed(s < 10 ? 1 : 0)} s`);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -100,7 +101,7 @@ function renderMachines(run) {
       <div class="m-label">${esc(w.label || w.hostname || "")}</div>
       ${now}
       <ul class="services">${svc}</ul>
-      <div class="m-foot">${w.jobs_done} job${w.jobs_done === 1 ? "" : "s"} done${r ? ` · RAM ${r.used_gb} / ${r.total_gb} GB` : ""}</div>
+      <div class="m-foot">${num(w.jobs_done)} job${w.jobs_done === 1 ? "" : "s"} done${r ? ` · RAM ${num(r.used_gb)} / ${num(r.total_gb)} GB` : ""}</div>
     </div>`;
   }).join("");
   document.querySelectorAll("[data-toggle]").forEach((b) => b.onclick = async () => {
@@ -182,8 +183,8 @@ function renderJobs(run) {
       return `<tr><td class="mono">${esc(j.short)}</td><td class="what"><span title="${esc(jobWhat(j, run))}">${esc(jobWhat(j, run))}</span></td><td>${esc(j.capability)}</td>
         <td class="state ${esc(j.state)}">${esc(j.state === "leased" ? "running" : j.state)}</td>
         <td>${esc(h ? h.worker : "")}${h && h.served_as ? ' <span class="tag">overflow</span>' : ""}</td>
-        <td class="mono">${esc(j.model_reported || (h && h.model) || "")}</td><td>${j.attempts}</td>
-        <td class="mono">${j.wall_s ? j.wall_s.toFixed(1) + " s" : ""}</td></tr>`;
+        <td class="mono">${esc(j.model_reported || (h && h.model) || "")}</td><td>${num(j.attempts)}</td>
+        <td class="mono">${Number(j.wall_s) ? Number(j.wall_s).toFixed(1) + " s" : ""}</td></tr>`;
     }).join("");
 }
 
