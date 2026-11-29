@@ -1252,7 +1252,8 @@ def host_allowed(host_header: str | None, extra: list[str]) -> bool:
     return h in names or h.endswith(".localhost")
 
 
-PUBLIC_PATHS = {"/login", "/ui/login.js", "/ui/ask.css", "/ui/auth.js", "/api/login", "/api/whoami"}
+PUBLIC_PATHS = {"/welcome", "/ui/welcome.js", "/login", "/ui/login.js", "/ui/ask.css", "/ui/auth.js", "/api/login",
+                "/api/whoami"}
 
 
 def make_handler(hub: Hub):
@@ -1335,7 +1336,7 @@ def make_handler(hub: Hub):
                 self._send(401, {"error": "login required", "login": "/login"})
             else:
                 nxt = urllib.parse.quote(self.path, safe="/?=&")
-                self._send(303, b"", "text/plain", {"Location": f"/login?next={nxt}"})
+                self._send(303, b"", "text/plain", {"Location": f"/welcome?next={nxt}"})  # welcome page, then sign in
             return False
 
         def _cookie(self, token: str | None) -> dict:
@@ -1352,6 +1353,8 @@ def make_handler(hub: Hub):
             if not self._gate(u.path):
                 return
             try:
+                if u.path == "/welcome":
+                    return self._file(os.path.join(UI_DIR, "welcome.html"))
                 if u.path == "/login":
                     if not auth.enabled or self._signed_in():
                         return self._send(303, b"", "text/plain", {"Location": "/"})

@@ -1,6 +1,10 @@
 "use strict";
 // Sign-in page: POST the password as JSON; the dispatcher sets an HttpOnly session cookie.
 const $ = (id) => document.getElementById(id);
+// same theme as the chat (saved choice, else the system's)
+const mode = localStorage.getItem("frank-theme") || "system";
+document.documentElement.classList.toggle("frank", mode === "frankenstein");
+document.documentElement.classList.toggle("dark", mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches));
 
 // only same-site paths may be the destination (no open redirect to another site)
 function nextPath() {

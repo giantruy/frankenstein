@@ -3,26 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Sign in · Frankenstein</title>
 <link rel="stylesheet" href="/ui/ask.css">
 </head>
 <body>
-<div class="page login-page">
-  <header class="top">
-    <span class="brand">Frankenstein</span>
-  </header>
-  <main>
-    <h1>Sign in</h1>
-    <form id="loginForm" class="composer login" autocomplete="on">
-      <label for="pw" class="login-label">Password</label>
-      <input type="password" id="pw" name="password" autocomplete="current-password" required autofocus>
-      <div class="composer-row">
-        <button type="submit" class="ask" id="loginBtn">Sign in</button>
-      </div>
-    </form>
+<div class="login-wrap">
+  <form id="loginForm" class="login-card" autocomplete="on">
+    <h1>Frankenstein</h1>
+    <p class="sub">Sign in to use the cluster</p>
+    <label for="pw" class="login-label">Password</label>
+    <input type="password" id="pw" name="password" autocomplete="current-password" required autofocus>
+    <button type="submit" class="primary-btn" id="loginBtn">Sign in</button>
     <p class="status err" id="loginErr" role="alert" hidden></p>
-    <p class="ready">Ask the person who runs this cluster for the password.</p>
-  </main>
+  </form>
 </div>
 <script src="/ui/login.js"></script>
 </body>

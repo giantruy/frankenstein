@@ -40,6 +40,9 @@ def req(method, path, body=None, headers=None, raw=None):
     return out
 
 
+import tempfile  # noqa: E402
+D.RUNS_DIR = tempfile.mkdtemp(prefix="frank-runs-")  # never the real runs/ or chats
+D.CHATS_DIR = os.path.join(D.RUNS_DIR, "_chats")
 cfg = load_config(os.path.join(ROOT, "config", "frankenstein.cluster.json"))
 cfg["coordinator"]["provider"] = "offline-rules"
 hub = D.Hub(cfg)
@@ -117,13 +120,15 @@ check("password stored only as a salted hash", "correct horse" not in open(pwfil
       and json.load(open(pwfile))["algo"] == "pbkdf2_sha256")
 
 st, h, _ = req("GET", "/")
-check("signed out: pages redirect to the sign-in page", st == 303 and h.get("location", "").startswith("/login?next=/"))
+check("signed out: pages redirect to the welcome page", st == 303 and h.get("location", "").startswith("/welcome?next=/"))
+st, h, b = req("GET", "/welcome")
+check("welcome page is public and has a sign-in button", st == 200 and b'id="enter"' in b and "text/html" in h.get("content-type", ""))
 check("signed out: API answers 401", req("GET", "/api/state")[0] == 401)
 check("signed out: chats are not readable", req("GET", "/api/chats")[0] == 401)
 check("signed out: uploaded files are not readable", req("GET", f"/runs/{rid}/src/notes.txt")[0] == 303)
 check("signed out: app scripts are not served", req("GET", "/ui/ask.js")[0] == 303)
 check("sign-in page and its assets are public", req("GET", "/login")[0] == 200 and req("GET", "/ui/login.js")[0] == 200
-      and req("GET", "/ui/ask.css")[0] == 200)
+      and req("GET", "/ui/ask.css")[0] == 200 and req("GET", "/ui/welcome.js")[0] == 200)
 check("whoami says login is on", json.loads(req("GET", "/api/whoami")[2]) == {"login": True, "signed_in": False})
 check("wrong password refused", req("POST", "/api/login", {"password": "nope"}, headers={"X-Forwarded-For": "x"})[0] == 401)
 check("login is JSON-only (CSRF)", req("POST", "/api/login", raw=b"password=correct+horse+battery",

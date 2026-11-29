@@ -2,54 +2,84 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <title>Frankenstein</title>
 <link rel="stylesheet" href="/ui/ask.css">
 </head>
 <body>
-<div class="shell">
-  <aside class="chats" id="chats" aria-label="Your chats">
-    <button type="button" class="newchat" id="newChat">New chat</button>
-    <h2 class="chats-h">Chats</h2>
+<div class="app">
+  <aside class="sidebar" id="chats" aria-label="Conversations">
+    <div class="side-top">
+      <span class="side-brand">Frankenstein</span>
+      <button type="button" class="icon-btn" id="sideClose" aria-label="Close sidebar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+      </button>
+    </div>
+    <button type="button" class="new-chat" id="newChat">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New chat
+    </button>
+    <label class="sr-only" for="chatSearch">Search conversations</label>
+    <input type="search" class="side-search" id="chatSearch" placeholder="Search conversations" autocomplete="off">
+    <div class="side-label">Conversations</div>
     <ul class="chatlist" id="chatList"></ul>
+    <div class="side-bottom">
+      <a href="/board" id="detailsLink" class="side-link">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Machine details
+      </a>
+      <button type="button" class="side-link" id="themeBtn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg><span id="themeLabel">Theme: system</span>
+      </button>
+      <a href="/login" id="logout" class="side-link" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg>Sign out
+      </a>
+    </div>
   </aside>
+  <div class="scrim" id="scrim" hidden></div>
 
-  <div class="page">
-    <header class="top">
-      <a class="brand" href="/">Frankenstein</a>
-      <span class="top-r">
-        <button type="button" class="linkish" id="chatsToggle" aria-controls="chats" aria-expanded="false">Chats</button>
-        <a class="details" href="/board" id="detailsLink">Machine details</a>
-        <a class="details" href="/login" id="logout" hidden>Sign out</a>
-      </span>
+  <div class="main">
+    <header class="topbar">
+      <button type="button" class="corner-btn" id="chatsToggle" aria-controls="chats" aria-expanded="false" aria-label="Show conversations">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h16"/></svg>
+      </button>
+      <div class="chathead" id="chatHead" hidden>
+        <h1 id="chatTitle"></h1>
+        <button type="button" class="icon-btn danger" id="deleteChat" aria-label="Delete this conversation" title="Delete conversation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+        </button>
+      </div>
     </header>
+
     <p class="nologin" id="noLogin" hidden>No password is set: anyone on this network can use Frankenstein and read its
       chats. On the main laptop run <code>py tools/set_password.py</code>.</p>
 
-    <main>
+    <main class="conversation" id="conversation">
       <div class="intro" id="intro">
-        <h1>What should the cluster do?</h1>
+        <h1>Frankenstein</h1>
+        <p>How can the cluster help you today?</p>
       </div>
-      <div class="chathead" id="chatHead" hidden>
-        <h1 id="chatTitle"></h1>
-        <button type="button" class="linkish danger" id="deleteChat">Delete chat</button>
-      </div>
-
       <ol class="thread" id="thread" aria-live="polite"></ol>
+    </main>
 
+    <div class="composer-dock">
       <form id="askForm" class="composer" autocomplete="off">
-        <label class="sr-only" for="q">Your message</label>
         <p class="chatfiles" id="chatFiles" hidden></p>
-        <textarea id="q" rows="3" placeholder="Ask a question, give it a writing or coding job, or attach files and ask about them."></textarea>
+        <ul class="filelist" id="fileList" aria-label="Attached files"></ul>
+        <label class="sr-only" for="q">Your message</label>
+        <textarea id="q" rows="1" placeholder="Type a message"></textarea>
         <div class="composer-row">
           <input type="file" id="files" multiple accept=".txt,.eml,.md,.pdf,.png,.jpg,.jpeg,.webp" hidden>
-          <button type="button" class="ghost" id="addFiles">Add files</button>
-          <ul class="filelist" id="fileList" aria-label="Attached files"></ul>
-          <button type="submit" class="ask" id="askBtn">Ask</button>
+          <button type="button" class="icon-btn" id="addFiles" aria-label="Attach files" title="Attach files">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></svg>
+          </button>
+          <span class="ready" id="ready" aria-live="polite">Checking which machines are on…</span>
+          <button type="submit" class="send-btn" id="askBtn" aria-label="Send">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+          </button>
         </div>
       </form>
-      <p class="ready" id="ready" aria-live="polite">Checking which machines are on…</p>
-    </main>
+      <p class="disclaimer">Answers come from small local models and can be wrong. Check important facts.</p>
+    </div>
   </div>
 </div>
 <script src="/ui/auth.js"></script>

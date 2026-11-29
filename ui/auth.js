@@ -3,7 +3,7 @@
 // - any API answer 401 (session expired / signed out elsewhere) sends you to the sign-in page, then back here;
 // - wires the "Sign out" link; shows a warning when no password is set (anyone on the network can use the UI).
 (() => {
-  const toLogin = () => location.replace("/login?next=" + encodeURIComponent(location.pathname + location.search));
+  const toLogin = () => location.replace("/welcome?next=" + encodeURIComponent(location.pathname + location.search));
   const real = window.fetch.bind(window);
   window.fetch = async (input, init) => {
     const r = await real(input, { credentials: "same-origin", ...(init || {}) });
@@ -20,7 +20,7 @@
       out.onclick = async (e) => {
         e.preventDefault();
         await real("/api/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", credentials: "same-origin" });
-        location.replace("/login");
+        location.replace("/welcome");
       };
     }
     const warn = document.getElementById("noLogin");
