@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frankenstein v3 · BCHacks AFTERLIFE</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Space+Grotesk:wght@500;700&family=Space+Mono&display=swap" rel="stylesheet">
+<style>
+/* ===== TOKENS ===== */
+:root{--bg:#080B10;--panel:#151D25;--g:#8BFFB0;--b:#48C8FF;--t:#F2F5F3;--t2:#87949B;--w:#FFB86B;--v:#B28CFF;--a:#FFC76B;--r:#FF6FA8;--ac:#8BFFB0;--cac:#8BFFB0;--e:cubic-bezier(.22,1,.36,1);--u:min(1vw,1.7778vh);--mx:0;--my:0;--D:.78s;
+--H:'Space Grotesk',system-ui,sans-serif;--B:'Inter',system-ui,sans-serif;--M:'Space Mono',ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--t);font-family:var(--B)}
+#stage{position:fixed;inset:0;perspective:1800px;overflow:hidden}
+.s{position:absolute;inset:0;padding:calc(var(--u)*7) calc(var(--u)*9);display:flex;flex-direction:column;justify-content:center;visibility:hidden;background:var(--bg);overflow:hidden}
+.s.on,.s.live{visibility:visible}.s.on{z-index:2}.s.top{z-index:3}
+.bg{position:absolute;inset:-4%;pointer-events:none;background:radial-gradient(60% 50% at var(--gx,70%) var(--gy,30%),rgba(72,200,255,.1),transparent 70%),linear-gradient(rgba(139,255,176,.035) 1px,transparent 1px) 0 0/calc(var(--u)*4) calc(var(--u)*4),linear-gradient(90deg,rgba(139,255,176,.035) 1px,transparent 1px) 0 0/calc(var(--u)*4) calc(var(--u)*4);transform:translate(calc(var(--mx)*-14px),calc(var(--my)*-14px))}
+.s>*:not(.bg){position:relative;z-index:1}
+.px{transform:translate(calc(var(--mx)*var(--d,10)*1px),calc(var(--my)*var(--d,10)*1px))}
+.r{opacity:0;transform:translateY(calc(var(--u)*2));transition:opacity .5s,transform .8s var(--e)}
+.s.on .r{opacity:1;transform:none;transition-delay:calc(var(--i)*70ms + 380ms)}
+/* ===== TRANSITIONS: each slide declares data-fx; the ENTERING slide owns the effect ===== */
+.in,.out{animation-duration:var(--D);animation-timing-function:var(--e);animation-fill-mode:both}
+.rev{animation-direction:reverse}
+.fx-zoom.in{animation-name:zi}.fx-zoom.out{animation-name:zo}
+.fx-zout.in{animation-name:zoi}.fx-zout.out{animation-name:zoo}
+.fx-tri.in{animation-name:tri}.fx-tri.out{animation-name:push}
+.fx-tri2.in{animation-name:tri2}.fx-tri2.out{animation-name:push}
+.fx-gate.in{animation-name:gate}.fx-gate.out{animation-name:dim}
+.fx-iris.in{animation-name:iris}.fx-iris.out{animation-name:dim}
+.fx-flip.in{animation-name:fi;transform-origin:50% 0}.fx-flip.out{animation-name:fo;transform-origin:50% 100%}
+.fx-tilt.in{animation-name:ti}.fx-tilt.out{animation-name:to}
+.fx-glitch.in{animation-name:gl;animation-timing-function:steps(9,end)}.fx-glitch.out{animation-name:glo;animation-timing-function:linear}
+@keyframes zi{from{transform:scale(.55);opacity:0;filter:blur(12px)}}
+@keyframes zo{to{transform:scale(2.6);opacity:0;filter:blur(14px)}}
+@keyframes zoi{from{transform:scale(2.2);opacity:0;filter:blur(12px)}}
+@keyframes zoo{to{transform:scale(.4);opacity:0;filter:blur(8px)}}
+@keyframes tri{from{clip-path:polygon(0 0,0 0,-35% 100%,-35% 100%)}to{clip-path:polygon(0 0,140% 0,105% 100%,-35% 100%)}}
+@keyframes tri2{from{clip-path:polygon(100% 0,100% 0,135% 100%,135% 100%)}to{clip-path:polygon(100% 0,-40% 0,-5% 100%,135% 100%)}}
+@keyframes push{to{transform:translateX(-7%) scale(.94);opacity:.3}}
+@keyframes gate{from{clip-path:inset(0 50%)}to{clip-path:inset(0)}}
+@keyframes dim{to{transform:scale(.96);filter:brightness(.4)}}
+@keyframes iris{from{clip-path:circle(0% at 50% 50%)}to{clip-path:circle(150% at 50% 50%)}}
+@keyframes fi{from{transform:rotateX(-80deg);opacity:0}}
+@keyframes fo{to{transform:rotateX(80deg);opacity:0}}
+@keyframes ti{from{transform:translateX(105%) rotate(9deg)}}
+@keyframes to{to{transform:translateX(-55%) rotate(-7deg);opacity:0}}
+@keyframes gl{0%{opacity:0;transform:translateX(-4%) skewX(8deg);filter:hue-rotate(90deg)}25%{opacity:1;transform:translateX(3%) skewX(-5deg);filter:hue-rotate(200deg) saturate(3)}50%{transform:translateX(-1%);filter:hue-rotate(40deg)}75%{transform:translateX(1%) skewX(2deg);opacity:.6}100%{transform:none}}
+@keyframes glo{to{opacity:0;transform:scaleY(.02);filter:brightness(3)}}
+/* ===== TYPE + LAYOUT ===== */
+h1,h2,h3{font-family:var(--H);font-weight:700;letter-spacing:-.03em;line-height:.95}
+h1{font-size:calc(var(--u)*13)}h2{font-size:calc(var(--u)*5.8);max-width:19em}h3{font-size:calc(var(--u)*2.2);letter-spacing:-.01em;line-height:1.1}
+p{font-size:calc(var(--u)*1.5);line-height:1.5;color:var(--t2);max-width:34em}
+.hud{font-family:var(--M);font-size:calc(var(--u)*1.05);color:var(--g);letter-spacing:.04em;color:var(--ac)}
+.tag{position:absolute!important;top:calc(var(--u)*2.6);left:calc(var(--u)*9)}
+.mono{font-family:var(--M)}.g{color:var(--g)}.b{color:var(--b)}.dim{color:var(--t2)}
+.row{display:flex;gap:calc(var(--u)*3)}.col{display:flex;flex-direction:column;gap:calc(var(--u)*1.5)}
+.grid{display:grid;gap:calc(var(--u)*1.2)}
+.card{background:var(--panel);border:1px solid rgba(139,255,176,.12);border-radius:calc(var(--u)*.5);padding:calc(var(--u)*2);transition:border-color .3s,transform .4s var(--e)}
+.card:hover{border-color:var(--g);transform:translateY(-4px)}
+.ph{border:1px dashed rgba(72,200,255,.55);color:var(--b);font:calc(var(--u)*1.05) var(--M);display:flex;align-items:center;justify-content:center;text-align:center;padding:calc(var(--u)*1.2);background:repeating-linear-gradient(135deg,rgba(72,200,255,.05) 0 8px,transparent 8px 16px);border-radius:calc(var(--u)*.5)}
+.big{font-family:var(--H);font-weight:700;font-size:calc(var(--u)*8);letter-spacing:-.04em;line-height:1}
+svg{overflow:visible}.flow{stroke-dasharray:6 7;animation:dash 1.2s linear infinite}@keyframes dash{to{stroke-dashoffset:-26}}
+.pulse{animation:pl 2.4s ease-in-out infinite}@keyframes pl{50%{opacity:.25}}
+.cur::after{content:"▍";color:var(--g);animation:pl 1s steps(2) infinite}
+.doc{position:absolute;width:calc(var(--u)*21);background:var(--panel);border:1px solid var(--w);padding:calc(var(--u)*1.3);border-radius:3px}
+.doc p{font-size:calc(var(--u)*1.25);color:var(--t)}.doc .x{color:var(--w);font-family:var(--M)}.doc .hud{color:var(--t2)}
+.step{position:relative;padding-top:calc(var(--u)*2.2);flex:1}.step::before{content:"";position:absolute;top:0;left:0;right:0;height:2px;background:rgba(135,148,155,.3)}
+.step::after{content:"";position:absolute;top:0;left:0;height:2px;width:0;background:var(--g);transition:width .9s var(--e) calc(var(--i)*160ms + 700ms)}.s.on .step::after{width:100%}
+.chk{display:grid;grid-template-columns:calc(var(--u)*13) 1fr;padding:calc(var(--u)*.8) 0;border-bottom:1px solid rgba(135,148,155,.2);font-size:calc(var(--u)*1.25)}.chk code{font-family:var(--M);color:var(--g)}
+.bars{display:flex;gap:calc(var(--u)*2);align-items:flex-end;height:calc(var(--u)*14)}
+.bar{flex:1;border:1px dashed var(--b);border-bottom:0;padding-top:6px;text-align:center;font:calc(var(--u)*1) var(--M);color:var(--b);height:calc(var(--u)*4);transition:height 1s var(--e) .9s}.s.on .bar{height:var(--h)}
+.frame{border:1px solid rgba(135,148,155,.35);border-radius:calc(var(--u)*.7);overflow:hidden;background:var(--panel)}
+.frame>i{display:block;height:calc(var(--u)*2.4);border-bottom:1px solid rgba(135,148,155,.25);font:normal calc(var(--u)*.95) var(--M);color:var(--t2);padding:calc(var(--u)*.6) calc(var(--u)*1.2)}
+.lens{border-left:2px solid var(--b);padding-left:calc(var(--u)*1);font-size:calc(var(--u)*1.2);color:var(--b);margin-top:calc(var(--u)*1)}
+.stitch{stroke:var(--g);stroke-width:2;fill:none;stroke-dasharray:4 8;animation:dash 1.4s linear infinite}.lap{fill:var(--panel);stroke:var(--t2);stroke-width:1.5}
+/* ===== CHROME ===== */
+#scan{position:fixed;inset:0;z-index:50;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.16) 3px);mix-blend-mode:multiply;opacity:.5}
+#vig{position:fixed;inset:0;z-index:49;pointer-events:none;background:radial-gradient(120% 100% at 50% 50%,transparent 60%,rgba(0,0,0,.55))}
+#fx{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.8}
+#bar{position:fixed;z-index:60;left:0;top:0;height:2px;background:var(--g);transition:width .78s var(--e)}
+#count{position:fixed;z-index:60;right:calc(var(--u)*9);bottom:calc(var(--u)*2.6);font:calc(var(--u)*1.1) var(--M);color:var(--t2)}#count b{color:var(--g);font-weight:400}
+#rail{position:fixed;z-index:60;right:calc(var(--u)*3);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:calc(var(--u)*1.1);align-items:center}
+#rail button{width:8px;height:8px;border-radius:50%;border:1px solid var(--t2);background:none;cursor:pointer;padding:0;transition:.3s var(--e);position:relative}
+#rail button.on{background:var(--g);border-color:var(--g);height:22px;border-radius:6px}#rail button:hover{border-color:var(--g)}
+#rail button::after{content:attr(data-t);position:absolute;right:20px;top:-3px;white-space:nowrap;font:calc(var(--u)*1) var(--M);color:var(--g);opacity:0;transition:.2s;pointer-events:none}#rail button:hover::after{opacity:1}
+.nb{position:fixed;z-index:60;bottom:calc(var(--u)*1.6);background:none;border:1px solid rgba(135,148,155,.4);color:var(--t2);height:calc(var(--u)*3.2);min-width:calc(var(--u)*3.2);border-radius:calc(var(--u)*1.6);cursor:pointer;font:calc(var(--u)*1.1) var(--M);transition:.3s;padding:0 calc(var(--u)*1)}
+.nb:hover{color:var(--bg);background:var(--g);border-color:var(--g)}.nb[disabled]{opacity:.2;pointer-events:none}
+#pv{left:calc(50% - var(--u)*8)}#ov{left:calc(50% - var(--u)*2.6)}#nx{left:calc(50% + var(--u)*5)}
+#map{position:fixed;inset:0;z-index:70;background:rgba(8,11,16,.94);display:none;padding:calc(var(--u)*6) calc(var(--u)*9);overflow:auto}
+#map.show{display:block;animation:zi .5s var(--e)}
+#map .grid{grid-template-columns:repeat(5,1fr);gap:calc(var(--u)*1.2);margin-top:calc(var(--u)*2)}
+#map button{background:var(--panel);border:1px solid rgba(139,255,176,.15);color:var(--t);text-align:left;padding:calc(var(--u)*1.3);border-radius:calc(var(--u)*.4);cursor:pointer;font:calc(var(--u)*1.2) var(--H);height:calc(var(--u)*9);transition:.3s var(--e)}
+#map button:hover,#map button.cur{border-color:var(--g);transform:scale(1.05) rotate(-1deg)}#map small{display:block;font:calc(var(--u)*.9) var(--M);color:var(--g);margin-bottom:6px}
+/* ===== AFTERLIFE FX (v3) ===== */
+.s::before,.s::after{content:"";position:absolute;border-radius:50%;filter:blur(34px);pointer-events:none;z-index:0;animation:drift 15s ease-in-out infinite alternate}
+.s::after{width:60vmax;height:60vmax;right:-22vmax;top:-26vmax;background:radial-gradient(circle,color-mix(in srgb,var(--ac) 24%,transparent),transparent 65%)}
+.s::before{width:55vmax;height:55vmax;left:-20vmax;bottom:-28vmax;background:radial-gradient(circle,color-mix(in srgb,var(--v) 20%,transparent),transparent 65%);animation-duration:19s}
+@keyframes drift{to{transform:translate(-7vmax,9vmax) scale(1.2)}}
+.s h1{background:linear-gradient(100deg,var(--g),var(--b) 32%,var(--v) 64%,var(--r));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 6s linear infinite alternate}
+@keyframes sheen{to{background-position:100% 0}}
+.card{border-color:color-mix(in srgb,var(--ac) 28%,transparent)}.card:hover{border-color:var(--ac);box-shadow:0 0 28px -8px var(--ac)}
+.step::after{background:var(--ac)}.chk code,.lens{color:var(--ac)}.lens{border-color:var(--ac)}
+#tr{position:fixed;inset:0;z-index:80;pointer-events:none}
+#lamp{position:fixed;inset:0;z-index:48;pointer-events:none;background:radial-gradient(circle 32vmax at var(--cx,50%) var(--cy,50%),transparent 0,rgba(4,6,10,.4) 100%);transition:opacity .4s}
+#lamp.off{opacity:0}
+#cd,#cr{position:fixed;left:0;top:0;z-index:90;pointer-events:none;display:none;border-radius:50%}
+html.cc #cd,html.cc #cr{display:block}
+#cd{width:8px;height:8px;margin:-4px 0 0 -4px;background:var(--cac);box-shadow:0 0 14px var(--cac)}
+#cr{width:36px;height:36px;margin:-18px 0 0 -18px;border:1.5px solid var(--cac);transition:width .3s var(--e),height .3s var(--e),margin .3s var(--e),background .3s}
+body.hov #cr{width:64px;height:64px;margin:-32px 0 0 -32px;background:color-mix(in srgb,var(--cac) 14%,transparent)}
+html.cc,html.cc *{cursor:none!important}
+:focus-visible{outline:2px solid var(--b);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+</style></head><body>
+<canvas id="fx"></canvas><div id="scan"></div><div id="vig"></div><div id="bar"></div>
+<div id="rail"></div><span id="count"></span>
+<button class="nb" id="pv" aria-label="Previous">←</button><button class="nb" id="ov" aria-label="Slide map (M)">▦ map</button><button class="nb" id="nx" aria-label="Next">→</button>
+<div id="map"><div class="hud">SLIDE MAP · CLICK TO JUMP · M OR ESC TO CLOSE</div><div class="grid" id="mg"></div></div>
+
+<canvas id="tr"></canvas><div id="lamp"></div><div id="cr"></div><div id="cd"></div>
+<div id="stage">
+<!-- To edit: change text in any slide. data-fx = transition INTO the slide; data-r = judging criterion it serves. -->
+
+<!-- 01 OPENING -->
+<section class="s on" data-t="Opening" data-fx="glitch" data-r="Pitch">
+<div class="bg"></div>
+<div class="hud tag r" style="--i:0">BCHACKS · THEME: AFTERLIFE</div>
+<svg class="px r" style="--i:1;--d:-14;position:absolute;right:calc(var(--u)*7);top:50%;margin-top:calc(var(--u)*-13);width:calc(var(--u)*40)" viewBox="0 0 520 300">
+ <g class="lap"><rect x="10" y="60" width="190" height="125" rx="6"/><path d="M0 195h210l-12 14H12z"/></g>
+ <g class="lap"><rect x="320" y="90" width="190" height="125" rx="6"/><path d="M310 225h210l-12 14H322z"/></g>
+ <path class="stitch" d="M200 110C250 80 280 150 320 130M200 150C245 170 285 100 320 170"/>
+ <text x="105" y="128" fill="#8BFFB0" font-family="Space Mono" font-size="11" text-anchor="middle" class="pulse">LAPTOP A</text><text x="415" y="158" fill="#48C8FF" font-family="Space Mono" font-size="11" text-anchor="middle" class="pulse">LAPTOP B</text></svg>
+<h1 class="r" style="--i:1">Frankenstein</h1>
+<p class="r" style="--i:2;font-size:calc(var(--u)*2.6);color:var(--t);margin-top:calc(var(--u)*2);max-width:16em">Retired laptops, put back to work as a small AI cluster.</p>
+<p class="hud r cur" style="--i:3;margin-top:calc(var(--u)*5)">→ / ↓ / SPACE / SCROLL · SHIFT+SPACE BACK · M = MAP · L = LIGHT · HOME / END</p>
+</section>
+
+<!-- 02 PROBLEM + USER -->
+<section class="s" data-t="Problem + user" data-fx="tri" data-r="Case: problem + user"><div class="bg"></div>
+<div class="hud tag r" style="--i:0">THE CASE · PROBLEM + USER</div>
+<h2 class="r" style="--i:1;position:absolute;left:calc(var(--u)*9);top:20vh;max-width:10em">Event paperwork disagrees with itself.</h2>
+<p class="r" style="--i:2;position:absolute;left:calc(var(--u)*9);bottom:calc(var(--u)*8);max-width:24em"><b class="g">User:</b> a student club organizer who drops in emails, a venue PDF, event notices, budget pages and volunteer sign-ups, then has to find every conflict by hand.</p>
+<div class="doc r px" style="--i:2;--d:8;right:calc(var(--u)*30);top:15vh;transform:rotate(-3deg)"><div class="hud">venue booking</div><p>Access <span class="x">5:00 p.m.</span></p></div>
+<div class="doc r px" style="--i:3;--d:-6;right:calc(var(--u)*7);top:25vh;transform:rotate(2.5deg)"><div class="hud">facilities update</div><p>Saturday access <span class="x">5:30 p.m.</span></p></div>
+<div class="doc r px" style="--i:4;--d:12;right:calc(var(--u)*24);top:46vh;transform:rotate(1.5deg)"><div class="hud">poster draft</div><p>Dated <span class="x">February 30, 2027</span></p></div>
+<div class="doc r px" style="--i:5;--d:-9;right:calc(var(--u)*5);top:60vh;transform:rotate(-2deg)"><div class="hud">budget p2</div><p>Items sum <span class="x">$105.99</span>, stated <span class="x">$115.99</span></p></div>
+</section>
+
+<!-- 03 THE AHA MOMENT -->
+<section class="s" data-t="The aha moment" data-fx="zoom" data-r="Pitch: aha moment"><div class="bg" style="--gx:50%;--gy:50%"></div>
+<div class="hud tag r" style="--i:0">THE AHA MOMENT</div>
+<div style="text-align:center;display:flex;flex-direction:column;align-items:center">
+<h2 class="r" style="--i:1;font-size:calc(var(--u)*7.5);max-width:12em">Drop in the packet. Get a brief that cites its sources.</h2>
+<p class="r" style="--i:2;margin-top:calc(var(--u)*2.5);font-size:calc(var(--u)*1.9)">Conflicts become open decisions, with both sources attached and a question for the organizer.</p></div>
+</section>
+
+<!-- 04 CONCEPT + THEME -->
+<section class="s" data-t="Concept + theme" data-fx="iris" data-r="Idea: creativity"><div class="bg" style="--gx:25%"></div>
+<div class="hud tag r" style="--i:0">PROJECT CONCEPT · THEME ALIGNMENT</div>
+<div class="row" style="align-items:center;gap:calc(var(--u)*6)">
+ <div class="col" style="flex:1"><h2 class="r" style="--i:1">Afterlife: old laptops, a second job.</h2>
+ <p class="r" style="--i:2">Retired 4&nbsp;GB machines pull work from a shared queue, one job each. Together they extract facts, check them, and hand only what needs judgment to a cloud coordinator.</p></div>
+ <svg class="r" style="--i:3;flex:1.1" viewBox="0 0 560 300"><g font-family="Space Mono" font-size="12" fill="#F2F5F3">
+  <g class="flow" stroke="#8BFFB0"><path d="M300 60H380M300 150H380M300 240H380" fill="none"/></g>
+  <rect x="0" y="20" width="270" height="260" rx="6" fill="#151D25" stroke="#87949B" stroke-opacity=".4"/><text x="14" y="44" fill="#8BFFB0">QUEUE</text>
+  <g fill="#080B10" stroke="#48C8FF"><rect x="14" y="60" width="110" height="26"/><rect x="14" y="98" width="110" height="26"/><rect x="14" y="136" width="110" height="26"/><rect x="14" y="174" width="110" height="26"/><rect x="140" y="60" width="110" height="26"/><rect x="140" y="98" width="110" height="26"/></g>
+  <text x="26" y="78">#p2 page</text><text x="26" y="116">#m4 message</text><text x="26" y="154">#s3 passage</text><text x="26" y="192">#p3 page</text><text x="152" y="78">#s4</text><text x="152" y="116">#m6</text>
+  <rect x="390" y="30" width="160" height="60" rx="6" fill="#151D25" stroke="#8BFFB0"/><text x="410" y="65">laptop A</text>
+  <rect x="390" y="120" width="160" height="60" rx="6" fill="#151D25" stroke="#8BFFB0"/><text x="410" y="155">laptop B</text>
+  <rect x="390" y="210" width="160" height="60" rx="6" fill="none" stroke="#87949B" stroke-dasharray="4"/><text x="410" y="245" fill="#87949B">idle: waits</text></g></svg></div>
+</section>
+
+<!-- 05 HOW IT WORKS -->
+<section class="s" data-t="How it works" data-fx="tilt" data-r="Build: functionality"><div class="bg"></div>
+<div class="hud tag r" style="--i:0">THE BUILD · FUNCTIONALITY</div>
+<h2 class="r" style="--i:1;margin-bottom:calc(var(--u)*6)">From packet to cited brief.</h2>
+<div class="row" style="gap:calc(var(--u)*1.6)">
+ <div class="step r" style="--i:2"><h3>1 Plan</h3><p>Coordinator returns one job per unit; code validates it.</p></div>
+ <div class="step r" style="--i:3"><h3>2 Extract</h3><p>Laptops pull jobs in parallel. Scans go through OCR first.</p></div>
+ <div class="step r" style="--i:4"><h3>3 Check</h3><p>Code verifies every finding. No cloud call.</p></div>
+ <div class="step r" style="--i:5"><h3>4 Escalate</h3><p>Conflicts and failed checks go up. Weak evidence is rechecked locally.</p></div>
+ <div class="step r" style="--i:6"><h3>5 Brief</h3><p>Facts, schedule, open decisions, questions. Each cited.</p></div>
+ <div class="step r" style="--i:7"><h3 class="dim">6 Illustrate</h3><p>Optional. Never blocks the batch.</p></div></div>
+</section>
+
+<!-- 06 ARCHITECTURE -->
+<section class="s" data-t="Architecture" data-fx="zout" data-r="Build: architecture"><div class="bg"></div>
+<div class="hud tag r" style="--i:0">THE BUILD · ARCHITECTURE · HTTP ON THE LAN</div>
+<svg class="r" style="--i:1;width:100%;height:68vh" viewBox="0 0 1000 480"><g font-family="Space Mono" font-size="14" fill="#F2F5F3">
+ <g fill="none" stroke="#8BFFB0" stroke-width="1.5" class="flow"><path d="M170 240H330"/><path d="M570 190C640 150 660 110 720 100"/><path d="M570 290C640 330 660 370 720 380"/></g>
+ <g fill="none" stroke="#48C8FF" stroke-width="1.5" class="flow"><path d="M450 130V60H720"/><path d="M570 240H720"/></g>
+ <rect x="20" y="200" width="150" height="80" rx="6" fill="#151D25" stroke="#87949B"/><text x="40" y="236">Organizer</text><text x="40" y="258" fill="#87949B" font-size="12">browser</text>
+ <rect x="330" y="130" width="240" height="220" rx="8" fill="#151D25" stroke="#8BFFB0" stroke-width="2"/><text x="352" y="165" fill="#8BFFB0">DISPATCHER</text>
+ <g font-size="12" fill="#87949B"><text x="352" y="200">ingest → units</text><text x="352" y="225">queue + dependencies</text><text x="352" y="250">leases, heartbeats</text><text x="352" y="275">code checks</text><text x="352" y="300">escalation policy</text></g>
+ <rect x="720" y="30" width="240" height="60" rx="6" fill="#151D25" stroke="#48C8FF"/><text x="740" y="66" fill="#48C8FF">CLOUD COORDINATOR</text>
+ <rect x="720" y="120" width="240" height="70" rx="6" fill="#151D25" stroke="#8BFFB0"/><text x="740" y="150">WORKER A</text><text x="740" y="172" font-size="12" fill="#87949B">Ollama · qwen2.5 1.5B · OCR</text>
+ <rect x="720" y="210" width="240" height="70" rx="6" fill="#151D25" stroke="#8BFFB0"/><text x="740" y="240">WORKER B</text><text x="740" y="262" font-size="12" fill="#87949B">Ollama · qwen2.5 1.5B</text>
+ <rect x="720" y="350" width="240" height="60" rx="6" fill="none" stroke="#87949B" stroke-dasharray="5"/><text x="740" y="385" fill="#87949B">IMAGE WORKER (optional)</text>
+ <text x="330" y="400" fill="#87949B" font-size="12">Workers talk only to the dispatcher.</text></g></svg>
+</section>
+
+<!-- 07 TECHNOLOGIES -->
+<section class="s" data-t="Technologies" data-fx="gate" data-r="Build: technologies"><div class="bg"></div>
+<div class="hud tag r" style="--i:0">TECHNOLOGIES USED</div>
+<h2 class="r" style="--i:1">Small enough for the oldest laptop in the room.</h2>
+<div class="grid" style="grid-template-columns:repeat(4,1fr);margin-top:calc(var(--u)*4)">
+ <div class="card r" style="--i:2"><div class="hud">LANGUAGE</div><h3 style="margin:.5em 0">Python 3.9+</h3><p>Standard library only. No pip installs on the old laptops.</p></div>
+ <div class="card r" style="--i:3"><div class="hud">LOCAL MODEL</div><h3 style="margin:.5em 0">qwen2.5:1.5b-instruct</h3><p>Q4_K_M, CPU only, via Ollama, 2,048-token context.</p></div>
+ <div class="card r" style="--i:4"><div class="hud">OCR</div><h3 style="margin:.5em 0">PP-OCRv6 tiny</h3><p>About 1.5M parameters on ONNX Runtime.</p></div>
+ <div class="card r" style="--i:5"><div class="hud">COORDINATOR</div><h3 style="margin:.5em 0">Claude Code CLI</h3><p>Default provider, set in config. No tools, JSON schema.</p></div></div>
+<div class="ph r" style="--i:6;margin-top:calc(var(--u)*1.2);height:calc(var(--u)*4)">[PLACEHOLDER: other APIs, hardware, AI tools used (laptop models, image backend)]</div>
+</section>
+
+<!-- 08 UI/UX -->
+<section class="s" data-t="Interface" data-fx="flip" data-r="Build: UI/UX"><div class="bg" style="--gx:75%"></div>
+<div class="row" style="gap:calc(var(--u)*5);align-items:center">
+ <div class="col" style="flex:.8"><div class="hud r" style="--i:0">THE BUILD · UI/UX</div><h2 class="r" style="--i:1;font-size:calc(var(--u)*5)">A live job board.</h2>
+ <p class="r" style="--i:2">Open one page, click once. The board polls the dispatcher and shows every laptop, every job, and the finished brief with openable sources.</p>
+ <p class="hud r" style="--i:3">ONE CLICK: “RUN THE CLUB PACKET (24 PAGES)”</p></div>
+ <div class="frame r px" style="--i:3;--d:-8;flex:1.5"><i>127.0.0.1:8700</i><div class="ph" style="height:calc(var(--u)*30);border:0">[SCREENSHOT: job board with laptop A + B cards]</div></div></div>
+</section>
+
+<!-- 09 DEMO -->
+<section class="s" data-t="Demo" data-fx="zoom" data-r="Pitch: demo"><div class="bg"></div>
+<div class="hud tag r" style="--i:0">LIVE DEMO · CLUB PACKET · 24 UNITS</div>
+<div class="row" style="gap:calc(var(--u)*5)">
+ <div class="ph r" style="--i:1;flex:2;height:calc(var(--u)*34);font-size:calc(var(--u)*1.3)">[VIDEO / GIF: upload → laptops working → brief with open decisions]</div>
+ <div class="col" style="flex:1;justify-content:center"><h2 class="r" style="--i:2;font-size:calc(var(--u)*4.2)">Watch for the conflicts.</h2>
+ <p class="r mono g" style="--i:3">5:00 vs 5:30 p.m.<br>February 30<br>$105.99 vs $115.99<br>a blank availability</p>
+ <p class="r" style="--i:4">All data in the packet is fictional.</p></div></div>
+</section>
+
+<!-- 10 VALIDATION -->
+<section class="s" data-t="Validation" data-fx="tri2" data-r="Build: functionality + evidence"><div class="bg" style="--gx:85%;--gy:20%"></div>
+<div class="hud tag r" style="--i:0">PERFORMANCE AND VALIDATION</div>
+<div class="row" style="gap:calc(var(--u)*6)">
+ <div class="col" style="flex:1.2"><h2 class="r" style="--i:1;font-size:calc(var(--u)*4.4)">Six code checks catch what a small model misses.</h2>
+ <div class="r" style="--i:2">
+ <div class="chk"><code>quote_in_source</code><span class="dim">quote missing, or numbers differ (4:00 vs 5:00)</span></div>
+ <div class="chk"><code>value_in_quote</code><span class="dim">quote does not contain the value</span></div>
+ <div class="chk"><code>calendar_date</code><span class="dim">February 30, wrong weekday</span></div>
+ <div class="chk"><code>clock_time</code><span class="dim">“10 days” in a time field</span></div>
+ <div class="chk"><code>totals</code><span class="dim">line items do not add up</span></div>
+ <div class="chk"><code>time_reused</code><span class="dim">one time copied into several activities</span></div></div></div>
+ <div class="col" style="flex:1"><p class="hud r" style="--i:3">ONE LAPTOP VS TWO (club packet)</p>
+ <div class="bars r" style="--i:4"><div class="bar" style="--h:calc(var(--u)*7)">solo [TBD]</div><div class="bar" style="--h:calc(var(--u)*12)">cluster [TBD]</div></div>
+ <div class="ph r" style="--i:5;height:calc(var(--u)*5)">[PLACEHOLDER: correct pages/min, accuracy, brief time from bench/results]</div></div></div>
+</section>
+
+<!-- 11 SECURITY + SCALING -->
+<section class="s" data-t="Security + scaling" data-fx="gate" data-r="Build: security + scaling"><div class="bg"></div>
+<div class="hud tag r" style="--i:0">THE BUILD · SECURITY AND SCALING, THROUGH A BUSINESS LENS</div>
+<div class="row" style="gap:calc(var(--u)*3)">
+ <div class="card r" style="--i:1;flex:1"><h3 class="g">Security</h3>
+ <p style="margin-top:.8em">Cluster mode: n8n holds every bearer key and devices speak authenticated HTTP. The cloud coordinator runs with no tools and an empty working directory. Answer keys are never read by the pipeline.</p>
+ <p class="lens">Trust: the coordinator sees previews and escalated excerpts only. [TBD: privacy stance for real club data]</p></div>
+ <div class="card r" style="--i:2;flex:1"><h3 class="b">Scaling</h3>
+ <p style="margin-top:.8em">Add a laptop by copying the folder and starting a worker. One active job per laptop. A worker silent for 20 s goes offline and its job is re-queued; results commit once. Cluster mode spans six devices.</p>
+ <p class="lens">Cost: no GPU, no new hardware. [TBD: cloud calls per run]</p></div></div>
+<p class="r hud" style="--i:3;margin-top:calc(var(--u)*2)">TESTED: WORKER DISCONNECTS, RETRIES, LATE + DUPLICATE RESULTS (tests/test_faults.py)</p>
+</section>
+
+<!-- 12 INNOVATION -->
+<section class="s" data-t="Innovation" data-fx="iris" data-r="Idea: innovation + creativity"><div class="bg" style="--gx:30%;--gy:60%"></div>
+<div class="hud tag r" style="--i:0">THE IDEA · INNOVATION AND CREATIVITY</div>
+<h2 class="r" style="--i:1;font-size:calc(var(--u)*5.2);max-width:15em">Three choices that make weak hardware trustworthy.</h2>
+<div class="grid" style="grid-template-columns:1.3fr 1fr 1fr;margin-top:calc(var(--u)*4)">
+ <div class="card r" style="--i:2"><h3>Code verifies, models read</h3><p style="margin-top:.7em">Every finding needs a quote that code can find in the source.</p></div>
+ <div class="card r" style="--i:3"><h3>Escalate by fixed policy</h3><p style="margin-top:.7em">The same rules decide what goes to the cloud in every run.</p></div>
+ <div class="card r" style="--i:4"><h3>OCR, not a vision model</h3><p style="margin-top:.7em">About 0.2 s per form instead of about 35 s.</p></div></div>
+<div class="ph r" style="--i:5;margin-top:calc(var(--u)*1.2);height:calc(var(--u)*4)">[PLACEHOLDER: how this differs from existing tools (cloud-only extraction, manual review)]</div>
+</section>
+
+<!-- 13 BUSINESS CASE -->
+<section class="s" data-t="Business case" data-fx="flip" data-r="Case: evidence + value"><div class="bg" style="--gx:80%;--gy:70%"></div>
+<div class="hud tag r" style="--i:0">THE CASE · EVIDENCE AND VALUE</div>
+<div class="grid" style="grid-template-columns:1.2fr 1fr 1fr;gap:calc(var(--u)*1.4)">
+ <div class="card r" style="--i:1;grid-row:span 2;display:flex;flex-direction:column;justify-content:space-between"><h2 style="font-size:calc(var(--u)*4.6)">Value: a trustworthy brief, from hardware you already own.</h2><p>Routine facts are checked by code, so cloud calls are reserved for real judgment.</p></div>
+ <div class="card r" style="--i:2"><div class="big g">$0</div><p>new hardware: it runs on retired 4&nbsp;GB laptops.</p></div>
+ <div class="card r" style="--i:3"><div class="big b">24</div><p>pages in the club packet, each finding cited to a source.</p></div>
+ <div class="ph r" style="--i:4;min-height:calc(var(--u)*11)">[PLACEHOLDER: evidence: interviews, survey, testimonial from a club organizer]</div>
+ <div class="ph r" style="--i:5;min-height:calc(var(--u)*11)">[PLACEHOLDER: who pays, pricing, go-to-market (clubs, schools, small offices)]</div></div>
+</section>
+
+<!-- 14 IMPACT + FUTURE -->
+<section class="s" data-t="Impact + future" data-fx="tilt" data-r="Idea: impact"><div class="bg" style="--gx:20%;--gy:80%"></div>
+<div class="hud tag r" style="--i:0">IMPACT · FUTURE DEVELOPMENT</div>
+<h2 class="r" style="--i:1">From two laptops to six devices.</h2>
+<div class="row" style="gap:calc(var(--u)*5);margin-top:calc(var(--u)*3.5)">
+ <div class="col" style="flex:1.1"><p class="r" style="--i:2">Cluster mode runs n8n and a local Gemma 4 E2B on the main laptop. Gemma plans jobs, reviews findings, requests rechecks and writes the brief. Six LAN devices offer seven capabilities.</p>
+ <p class="r mono g" style="--i:3;font-size:calc(var(--u)*1.15);line-height:1.8">Qwen2.5-1.5B extraction · LFM2.5-Instruct summaries<br>LFM2.5-Thinking rechecks · Qwen2.5-Coder coding<br>MiniLM retrieval · PP-OCRv6 OCR · SD-Turbo images</p></div>
+ <div class="col" style="flex:1"><div class="ph r" style="--i:4;height:calc(var(--u)*10)">[PLACEHOLDER: measurable impact: time saved, conflicts caught, cost avoided]</div>
+ <div class="ph r" style="--i:5;height:calc(var(--u)*8)">[PLACEHOLDER: verified vs still needs real devices (STATUS.md)]</div></div></div>
+</section>
+
+<!-- 15 CLOSING -->
+<section class="s" data-t="Closing + Q&A" data-fx="glitch" data-r="Pitch: Q&A"><div class="bg" style="--gx:50%;--gy:40%"></div>
+<div class="hud tag r" style="--i:0">AFTERLIFE</div>
+<h1 class="r" style="--i:1;font-size:calc(var(--u)*10.5)">It’s alive.</h1>
+<p class="r" style="--i:2;font-size:calc(var(--u)*2.1);color:var(--t);margin:calc(var(--u)*1.2) 0 calc(var(--u)*3)">Retired hardware, second life, one cited answer.</p>
+<div class="grid" style="grid-template-columns:1.2fr repeat(3,1fr);gap:calc(var(--u)*1.2)">
+ <div class="ph r" style="--i:3;height:calc(var(--u)*8)">[GITHUB REPO URL + access for judges]</div>
+ <div class="ph r" style="--i:4;height:calc(var(--u)*8)">[TEAM MEMBER 1: name + role]</div>
+ <div class="ph r" style="--i:5;height:calc(var(--u)*8)">[TEAM MEMBER 2: name + role]</div>
+ <div class="ph r" style="--i:6;height:calc(var(--u)*8)">[TEAM MEMBER 3: name + role]</div></div>
+<p class="r hud" style="--i:7;margin-top:calc(var(--u)*2.5)">BE READY: WHY NOT ONE BIGGER MACHINE? · WHAT LEAVES THE LAN? · WHO PAYS?</p>
+</section>
+</div>
+
+<script>
+/* ===== NAVIGATION ===== */
+const S=[...document.querySelectorAll('.s')],N=S.length,pad=n=>String(n).padStart(2,'0');
+let cur=0,lock=false,acc=0,accT;
+const rail=document.getElementById('rail'),mg=document.getElementById('mg'),map=document.getElementById('map');
+S.forEach((s,i)=>{
+  let b=document.createElement('button');b.dataset.t=pad(i+1)+' '+s.dataset.t;b.setAttribute('aria-label','Slide '+(i+1));b.onclick=()=>go(i);rail.appendChild(b);
+  b=document.createElement('button');b.innerHTML='<small>'+pad(i+1)+' · '+s.dataset.r+'</small>'+s.dataset.t;b.onclick=()=>{toggleMap(false);go(i)};mg.appendChild(b)});
+function go(i){
+  i=Math.max(0,Math.min(N-1,i));if(i===cur||lock)return;lock=true;
+  const from=S[cur],to=S[i],back=i<cur,owner=back?from:to; /* the later slide owns the effect */
+  const fx='fx-'+owner.dataset.fx;
+  [from,to].forEach(s=>s.className='s live on'); /* leaving slide keeps its content visible while it animates out */
+  to.classList.add(fx);from.classList.add(fx);
+  (back?from:to).classList.add('in','top');(back?to:from).classList.add('out');
+  if(back){from.classList.add('rev');to.classList.add('rev')}
+  cur=i;ui();onSlide(to,i);
+  setTimeout(()=>{from.className='s';to.className='s on';lock=false},840);
+}
+function ui(){
+  [...rail.children].forEach((b,i)=>b.classList.toggle('on',i===cur));[...mg.children].forEach((b,i)=>b.classList.toggle('cur',i===cur));
+  count.innerHTML='<b>'+pad(cur+1)+'</b> / '+pad(N);bar.style.width=((cur+1)/N*100)+'%';pv.disabled=cur===0;nx.disabled=cur===N-1}
+const next=()=>go(cur+1),prev=()=>go(cur-1);
+nx.onclick=next;pv.onclick=prev;ov.onclick=()=>toggleMap();
+function toggleMap(f){map.classList.toggle('show',f)}
+addEventListener('keydown',e=>{const k=e.key;
+  if(k==='m'||k==='M'||k==='Escape'){e.preventDefault();toggleMap(k==='Escape'?false:undefined);return}
+  if(k==='ArrowDown'||k==='ArrowRight'||k==='PageDown'||(k===' '&&!e.shiftKey)){e.preventDefault();next()}
+  else if(k==='ArrowUp'||k==='ArrowLeft'||k==='PageUp'||(k===' '&&e.shiftKey)){e.preventDefault();prev()}
+  else if(k==='Home'){e.preventDefault();go(0)}else if(k==='End'){e.preventDefault();go(N-1)}});
+/* wheel + trackpad: one gesture = one slide; inertia ignored while locked */
+addEventListener('wheel',e=>{e.preventDefault();if(map.classList.contains('show'))return;clearTimeout(accT);accT=setTimeout(()=>acc=0,140);
+  if(lock)return;acc+=e.deltaY;if(Math.abs(acc)>40){acc>0?next():prev();acc=0}},{passive:false});
+let ty;addEventListener('touchstart',e=>ty=e.touches[0].clientY,{passive:true});
+addEventListener('touchend',e=>{const d=ty-e.changedTouches[0].clientY;if(Math.abs(d)>50)d>0?next():prev()});
+addEventListener('mousemove',e=>{const r=document.documentElement.style;r.setProperty('--mx',(e.clientX/innerWidth-.5).toFixed(3));r.setProperty('--my',(e.clientY/innerHeight-.5).toFixed(3))});
+/* ===== AFTERLIFE FX: constellation of souls, ghost-wisp cursor, soul burst, spotlight ===== */
+const PAL=['139,255,176','72,200,255','178,140,255','255,199,107','255,111,168'],HEX=['#8BFFB0','#48C8FF','#B28CFF','#FFC76B','#FF6FA8'];
+S.forEach((s,i)=>s.style.setProperty('--ac',HEX[i%5]));
+const fine=matchMedia('(pointer:fine)').matches&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
+if(fine)document.documentElement.classList.add('cc');
+const bg=document.getElementById('fx'),bx=bg.getContext('2d'),tr=document.getElementById('tr'),tx=tr.getContext('2d'),cd=document.getElementById('cd'),cr=document.getElementById('cr'),lamp=document.getElementById('lamp');
+let W,H,NODES=[],M={x:-999,y:-999},R={x:-999,y:-999},T=[],RP=[],ci=0;
+function size(){W=bg.width=tr.width=innerWidth;H=bg.height=tr.height=innerHeight;
+  NODES=Array.from({length:Math.round(W*H/17000)},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.3,vy:-.1-Math.random()*.3,r:Math.random()*1.6+.5,c:PAL[Math.random()*5|0]}))}
+addEventListener('resize',size);size();
+function onSlide(s,i){document.documentElement.style.setProperty('--cac',HEX[i%5]);scramble(s)}
+function scramble(s){s.querySelectorAll('h1,h2').forEach(el=>{const t=el.dataset.o||(el.dataset.o=el.textContent);clearInterval(el._id);let f=0;
+  setTimeout(()=>{el._id=setInterval(()=>{f++;const k=f/20;el.textContent=[...t].map((c,i)=>(c===' '||c==='\u00a0'||i<k*t.length)?c:'▓▒░#%&'[Math.random()*6|0]).join('');if(f>=20){clearInterval(el._id);el.textContent=t}},34)},360)})}
+function burst(x,y){for(let i=0;i<30;i++){const a=Math.random()*6.283,v=1.5+Math.random()*5;T.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1,c:PAL[Math.random()*5|0],s:2+Math.random()*3})}RP.push({x,y,r:6,a:.9})}
+addEventListener('mousemove',e=>{M.x=e.clientX;M.y=e.clientY;const st=document.documentElement.style;st.setProperty('--cx',M.x+'px');st.setProperty('--cy',M.y+'px');
+  if(!fine)return;cd.style.transform=`translate(${M.x}px,${M.y}px)`;
+  for(let i=0;i<2;i++)T.push({x:M.x+(Math.random()-.5)*8,y:M.y+(Math.random()-.5)*8,vx:(Math.random()-.5)*.6,vy:-.3-Math.random()*.7,l:1,c:PAL[ci++%5],s:3+Math.random()*4})});
+addEventListener('mousedown',e=>{if(fine)burst(e.clientX,e.clientY)});
+document.addEventListener('mouseover',e=>document.body.classList.toggle('hov',!!e.target.closest('button,.card,.ph')));
+addEventListener('keydown',e=>{if(e.key==='l'||e.key==='L')lamp.classList.toggle('off')});
+function loop(){
+  bx.clearRect(0,0,W,H);
+  for(const p of NODES){const dx=p.x-M.x,dy=p.y-M.y,d=Math.hypot(dx,dy)||1;
+    if(d<150){p.x+=dx/d*(150-d)*.03;p.y+=dy/d*(150-d)*.03;bx.strokeStyle=`rgba(178,140,255,${(1-d/150)*.4})`;bx.beginPath();bx.moveTo(p.x,p.y);bx.lineTo(M.x,M.y);bx.stroke()}
+    p.x+=p.vx;p.y+=p.vy;if(p.y<-5)p.y=H+5;if(p.x<-5)p.x=W+5;if(p.x>W+5)p.x=-5;
+    bx.fillStyle=`rgba(${p.c},.55)`;bx.beginPath();bx.arc(p.x,p.y,p.r,0,6.3);bx.fill()}
+  for(let i=0;i<NODES.length;i++)for(let j=i+1;j<NODES.length;j++){const a=NODES[i],b=NODES[j],d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(d<115){bx.strokeStyle=`rgba(${a.c},${(1-d/115)*.2})`;bx.beginPath();bx.moveTo(a.x,a.y);bx.lineTo(b.x,b.y);bx.stroke()}}
+  tx.clearRect(0,0,W,H);tx.globalCompositeOperation='lighter';
+  for(const p of T){p.x+=p.vx;p.y+=p.vy;p.l-=.022;const g=tx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.s*3);g.addColorStop(0,`rgba(${p.c},${Math.max(p.l,0)})`);g.addColorStop(1,`rgba(${p.c},0)`);tx.fillStyle=g;tx.fillRect(p.x-p.s*3,p.y-p.s*3,p.s*6,p.s*6)}
+  T=T.filter(p=>p.l>0);
+  for(const r of RP){r.r+=5;r.a-=.03;tx.strokeStyle=`rgba(139,255,176,${Math.max(r.a,0)})`;tx.lineWidth=2;tx.beginPath();tx.arc(r.x,r.y,r.r,0,6.3);tx.stroke()}
+  RP=RP.filter(r=>r.a>0);
+  R.x+=(M.x-R.x)*.18;R.y+=(M.y-R.y)*.18;cr.style.transform=`translate(${R.x}px,${R.y}px)`;
+  requestAnimationFrame(loop)}
+loop();
+/* 3D tilt on cards; magnetic nav buttons */
+document.querySelectorAll('.card').forEach(c=>{c.addEventListener('mousemove',e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform=`perspective(700px) rotateX(${-y*9}deg) rotateY(${x*9}deg) translateY(-4px)`});c.addEventListener('mouseleave',()=>c.style.transform='')});
+document.querySelectorAll('.nb').forEach(b=>{b.addEventListener('mousemove',e=>{const r=b.getBoundingClientRect();b.style.transform=`translate(${(e.clientX-r.left-r.width/2)*.3}px,${(e.clientY-r.top-r.height/2)*.3}px)`});b.addEventListener('mouseleave',()=>b.style.transform='')});
+ui();onSlide(S[0],0);
+</script></body></html>
