@@ -3,59 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Frankenstein · machine details</title>
+<meta name="color-scheme" content="light dark">
+<title>Machine details · Frankenstein</title>
+<link rel="stylesheet" href="/ui/theme.css">
 <link rel="stylesheet" href="/ui/board.css">
 </head>
 <body>
+<header class="topbar">
+  <a class="brand" href="/">Frankenstein</a>
+  <nav class="top-links">
+    <a href="/" id="simpleLink" class="top-link">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>Chat</a>
+    <button type="button" class="top-link" id="themeBtn">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg><span id="themeLabel">Theme</span></button>
+    <a href="/welcome" id="logout" class="top-link" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg>Sign out</a>
+  </nav>
+</header>
+
 <div class="page">
-  <header class="top">
-    <a class="brand" href="/">Frankenstein</a>
-    <span class="top-r">
-      <a class="details" href="/" id="simpleLink">Simple view</a>
-      <a class="details" href="/login" id="logout" hidden>Sign out</a>
-    </span>
-  </header>
   <p class="nologin" id="noLogin" hidden>No password is set: anyone on this network can use Frankenstein and read its
     chats. On the main laptop run <code>py tools/set_password.py</code>.</p>
 
-  <main>
-    <div class="titlerow">
+  <div class="titlerow">
+    <div>
       <h1>Machine details</h1>
-      <label class="runpick">Run <select id="runSel"></select></label>
+      <p class="cfg" id="cfg"></p>
     </div>
-    <p class="cfg" id="cfg"></p>
+    <label class="runpick"><span>Run</span> <select id="runSel"></select></label>
+  </div>
 
-    <section class="block" id="runBlock" hidden>
-      <p class="question" id="question"></p>
-      <ol class="seam" id="seam" aria-label="Progress"></ol>
-      <p class="status" id="status" aria-live="polite"></p>
-    </section>
+  <section class="card" id="runBlock" hidden>
+    <p class="question" id="question"></p>
+    <ol class="steps" id="seam" aria-label="Progress"></ol>
+    <p class="status" id="status" aria-live="polite"></p>
+  </section>
 
-    <section class="block">
-      <div class="head"><h2>Machines</h2><span class="muted" id="machNote"></span></div>
-      <div class="machines" id="machines"></div>
-    </section>
+  <section class="card">
+    <div class="head"><h2>Machines</h2><span class="muted" id="machNote"></span></div>
+    <div class="machines" id="machines"></div>
+  </section>
 
-    <section class="block" id="timelineBlock" hidden>
-      <div class="head"><h2>Timeline</h2><span class="muted" id="overlap"></span></div>
-      <div id="timeline" class="timeline"></div>
-      <div class="legend">
-        <span><i class="sw task"></i>model job</span><span><i class="sw ocr"></i>OCR</span>
-        <span><i class="sw recheck"></i>recheck</span><span><i class="sw coord"></i>Gemma</span>
-        <span><i class="sw lost"></i>lost / cancelled attempt</span><span><i class="sw ovl"></i>2+ machines busy at once</span>
-      </div>
-    </section>
+  <section class="card" id="timelineBlock" hidden>
+    <div class="head"><h2>Timeline</h2><span class="muted" id="overlap"></span></div>
+    <div id="timeline" class="timeline"></div>
+    <div class="legend">
+      <span><i class="sw task"></i>model job</span><span><i class="sw ocr"></i>OCR</span>
+      <span><i class="sw recheck"></i>recheck</span><span><i class="sw coord"></i>Gemma</span>
+      <span><i class="sw lost"></i>lost / cancelled attempt</span><span><i class="sw ovl"></i>2+ machines busy at once</span>
+    </div>
+  </section>
 
-    <section class="block" id="jobsBlock" hidden>
-      <div class="head"><h2>Jobs</h2></div>
-      <div class="tablewrap"><table class="jobs" id="jobs"></table></div>
-    </section>
+  <section class="card" id="jobsBlock" hidden>
+    <div class="head"><h2>Jobs</h2></div>
+    <div class="tablewrap"><table class="jobs" id="jobs"></table></div>
+  </section>
 
-    <details class="block log" id="logBlock" hidden>
-      <summary>Event log</summary>
-      <div id="events" class="events"></div>
-    </details>
-  </main>
+  <details class="card log" id="logBlock" hidden>
+    <summary>Event log</summary>
+    <div id="events" class="events"></div>
+  </details>
 </div>
 <script src="/ui/auth.js"></script>
 <script src="/ui/board.js"></script>

@@ -1,0 +1,46 @@
+/* Frankenstein design tokens + themes, shared by every page (chat, sign-in, welcome, machine details).
+   Look modelled on the llama.cpp server web UI (neutral greys, soft shadows, rounded sheets).
+   Themes: light (default), .dark and .frank, set on <html> by the page script from the saved choice
+   (localStorage "frank-theme": system / light / dark / frankenstein). */
+:root {
+  --n0: oklch(100% 0 0); --n25: oklch(98.8% 0 0); --n50: oklch(98.5% 0 0); --n100: oklch(97% 0 0);
+  --n150: oklch(95% 0 0); --n200: oklch(92.2% 0 0); --n300: oklch(87% 0 0); --n400: oklch(70.8% 0 0);
+  --n500: oklch(55.6% 0 0); --n600: oklch(43.9% 0 0); --n700: oklch(37.1% 0 0); --n800: oklch(26.9% 0 0);
+  --n900: oklch(20.5% 0 0); --n925: oklch(16% 0 0); --n950: oklch(14.5% 0 0);
+  --page: var(--n25); --sidebar: var(--n100); --raised: var(--n0); --muted-surface: var(--n100); --selected: var(--n150);
+  --code-bg: var(--n100); --fg: var(--n950); --fg-muted: var(--n500); --line: var(--n300); --line-soft: var(--n200);
+  --primary: var(--n900); --on-primary: var(--n50); --bubble: var(--n900); --on-bubble: var(--n50);
+  --danger: oklch(55% .22 27); --danger-fill: oklch(58.8% .236 28); --ok: oklch(52% .17 147); --warn: oklch(54.7% .116 74);
+  --radius: .625rem; --sheet-radius: 1.25rem; --sidebar-w: 18rem; --col: 48rem; --spark: oklch(84.2% .165 84);
+  --shadow-control: 0 .5px 1px rgb(0 0 0/.05), 0 1px 2px rgb(0 0 0/.05), 0 2px 4px -1px rgb(0 0 0/.05);
+  --shadow-surface: 0 1px 2px rgb(0 0 0/.04), 0 3px 6px -2px rgb(0 0 0/.05), 0 8px 16px -4px rgb(0 0 0/.06);
+  /* timeline marks on the machine details page */
+  --job: oklch(60% .1 245); --ocr: oklch(58% .12 300); --recheck: oklch(70% .13 75); --coord: oklch(52% .09 165);
+  /* Bahnschrift (DIN-style, built into Windows 10/11); macOS: DIN Alternate / Avenir Next; else the system font */
+  --font: "Bahnschrift", "DIN Alternate", "DIN 2014", "Avenir Next", ui-sans-serif, system-ui, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", "Cascadia Code", Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+}
+:root.dark {
+  --page: var(--n925); --sidebar: var(--n900); --raised: var(--n900); --muted-surface: var(--n800); --selected: var(--n800);
+  --code-bg: var(--n900); --fg: var(--n50); --fg-muted: var(--n400); --line: oklch(100% 0 0/.3); --line-soft: oklch(100% 0 0/.12);
+  --primary: var(--n200); --on-primary: var(--n900); --bubble: var(--n800); --on-bubble: var(--n50);
+  --danger: oklch(63.5% .229 28); --ok: oklch(75.6% .197 147); --warn: oklch(84.2% .165 84);
+  --job: oklch(62% .11 245); --ocr: oklch(62% .12 300); --recheck: oklch(74% .13 75); --coord: oklch(58% .1 165);
+  --shadow-control: 0 0 0 .5px oklch(100% 0 0/.06); --shadow-surface: 0 0 0 1px oklch(100% 0 0/.06), 0 8px 24px rgb(0 0 0/.4);
+  color-scheme: dark;
+}
+/* Frankenstein theme: a night lab. Deep green-black, monster-green actions, lightning-yellow accents, stitched seams. */
+:root.frank {
+  --page: oklch(17% .025 155); --sidebar: oklch(20.5% .03 155); --raised: oklch(23.5% .035 155);
+  --muted-surface: oklch(27% .04 155); --selected: oklch(28% .045 152); --code-bg: oklch(14% .02 155);
+  --fg: oklch(94% .035 135); --fg-muted: oklch(72% .055 145); --line: oklch(48% .07 148); --line-soft: oklch(34% .05 150);
+  --primary: oklch(76% .19 138); --on-primary: oklch(18% .04 150); --bubble: oklch(38% .09 148); --on-bubble: oklch(96% .03 130);
+  --danger: oklch(68% .2 28); --ok: oklch(78% .2 140); --warn: oklch(88% .17 98); --spark: oklch(90% .17 100);
+  --n300: oklch(40% .05 150); --n400: oklch(60% .08 145);
+  --job: oklch(62% .14 150); --ocr: oklch(62% .1 200); --recheck: oklch(84% .16 98); --coord: oklch(74% .17 138);
+  --shadow-control: 0 0 0 .5px oklch(80% .15 140/.12); --shadow-surface: 0 0 0 1px oklch(80% .15 140/.10), 0 10px 30px oklch(0% 0 0/.45);
+  color-scheme: dark;
+}
+:root.frank body { background:
+  radial-gradient(ellipse 80% 50% at 50% -10%, oklch(40% .12 140/.18), transparent 70%), var(--page); }

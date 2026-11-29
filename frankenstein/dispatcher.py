@@ -1252,8 +1252,8 @@ def host_allowed(host_header: str | None, extra: list[str]) -> bool:
     return h in names or h.endswith(".localhost")
 
 
-PUBLIC_PATHS = {"/welcome", "/ui/welcome.js", "/login", "/ui/login.js", "/ui/ask.css", "/ui/auth.js", "/api/login",
-                "/api/whoami"}
+PUBLIC_PATHS = {"/welcome", "/ui/welcome.js", "/login", "/ui/login.js", "/ui/theme.css", "/ui/ask.css", "/ui/auth.js",
+                "/api/login", "/api/whoami"}
 
 
 def make_handler(hub: Hub):

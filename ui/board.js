@@ -11,6 +11,21 @@ const dur = (a, b) => (a && b ? fmtS(b - a) : "");
 const fmtS = (s) => (s >= 90 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${s.toFixed(s < 10 ? 1 : 0)} s`);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
+// theme: the same saved choice as the chat (system / light / dark / frankenstein)
+const THEMES = ["system", "light", "dark", "frankenstein"];
+let theme = localStorage.getItem("frank-theme") || "system";
+if (!THEMES.includes(theme)) theme = "system";
+const media = matchMedia("(prefers-color-scheme: dark)");
+function applyTheme() {
+  document.documentElement.classList.toggle("frank", theme === "frankenstein");
+  document.documentElement.classList.toggle("dark", theme === "dark" || (theme === "system" && media.matches));
+  $("themeLabel").textContent = "Theme: " + theme;
+  if (S) render();  // the timeline reads colours from the theme
+}
+media.addEventListener("change", applyTheme);
+$("themeBtn").onclick = () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]; localStorage.setItem("frank-theme", theme); applyTheme(); };
+applyTheme();
+
 async function tick() {
   try {
     const r = await fetch("/api/state" + (RUN ? "?run=" + encodeURIComponent(RUN) : ""));
@@ -64,8 +79,8 @@ function renderRun(run) {
     const active = keys.includes(st), done = !!b && !active;
     const cls = failed && active ? "failed" : active ? "active" : done ? "done" : "";
     const t = done ? dur(a, b) : active && a ? dur(a, S.now) : "";
-    return `<li class="${cls}"><span class="step">${esc(name)}${t ? `<small>${t}</small>` : ""}</span></li>`;
-  }).join("") + `<li class="${T.done ? "done" : failed ? "failed" : ""}"><span class="step">${T.done ? "Done" : failed ? "Stopped" : "Answer"}</span></li>`;
+    return `<li class="${cls}">${esc(name)}${t ? ` <small>${t}</small>` : ""}</li>`;
+  }).join("") + `<li class="${T.done ? "done" : failed ? "failed" : ""}">${T.done ? "Done" : failed ? "Stopped" : "Answer"}</li>`;
   const s = $("status");
   s.classList.toggle("err", failed);
   if (failed) s.textContent = `The run stopped: ${run.error || "unknown error"}`;
@@ -132,7 +147,7 @@ function renderTimeline(run) {
   const rows = [{ label: "Gemma", kind: "coord" }, ...[...wids].sort().map((w) => ({ label: w, worker: w }))];
   const W = Math.max(720, $("timeline").clientWidth - 14), L = 130, R = 12, rowH = 30, H = rows.length * rowH + 26;
   const x = (t) => L + ((t - t0) / span) * (W - L - R);
-  const ink = css("--ink"), muted = css("--muted"), line = css("--line");
+  const ink = css("--fg"), muted = css("--fg-muted"), line = css("--line-soft");
   let svg = `<svg width="${W}" height="${H}" role="img" aria-label="What each machine did over time">`;
   const iv = [];
   for (const j of run.jobs) for (const h of j.history) iv.push([h.start, h.end || S.now, h.machine_id || machineOf[h.worker]]);
@@ -140,7 +155,7 @@ function renderTimeline(run) {
   for (let i = 0; i + 1 < pts.length; i++) {  // shade where 2+ physical machines were busy at once
     const mid = (pts[i] + pts[i + 1]) / 2;
     const ms = new Set(iv.filter((a) => a[0] <= mid && mid < a[1]).map((a) => a[2]));
-    if (ms.size >= 2) svg += `<rect x="${x(pts[i])}" y="0" width="${Math.max(1, x(pts[i + 1]) - x(pts[i]))}" height="${H - 22}" fill="rgba(91,122,110,.13)"/>`;
+    if (ms.size >= 2) svg += `<rect x="${x(pts[i])}" y="0" width="${Math.max(1, x(pts[i + 1]) - x(pts[i]))}" height="${H - 22}" fill="${css("--ok")}" fill-opacity=".14"/>`;
   }
   const step = span > 1200 ? 120 : span > 600 ? 60 : span > 240 ? 30 : span > 90 ? 10 : 5;
   for (let s = 0; s <= span; s += step) {
@@ -150,7 +165,7 @@ function renderTimeline(run) {
   const fillFor = (j) => css(j.kind === "ocr" ? "--ocr" : j.kind === "recheck" ? "--recheck" : "--job");
   rows.forEach((r, i) => {
     const y = i * rowH + 4;
-    svg += `<text x="4" y="${y + 17}" fill="${r.kind ? css("--seam") : ink}" font-size="12.5" font-weight="${r.kind ? 600 : 400}">${esc(r.label.length > 17 ? r.label.slice(0, 16) + "…" : r.label)}</text>`;
+    svg += `<text x="4" y="${y + 17}" fill="${r.kind ? css("--coord") : ink}" font-size="12.5" font-weight="${r.kind ? 600 : 400}">${esc(r.label.length > 17 ? r.label.slice(0, 16) + "…" : r.label)}</text>`;
     if (r.kind === "coord") {
       for (const c of run.coordinator_calls || []) {
         const a = x(c.started), b = x(c.ended || S.now);
@@ -163,12 +178,12 @@ function renderTimeline(run) {
       if (h.worker !== r.worker) continue;
       const a = x(h.start), b = x(h.end || S.now);
       const bad = /^(lost|cancel|error|dup)/.test(h.outcome);
-      svg += `<rect x="${a}" y="${y + 3}" width="${Math.max(2, b - a)}" height="${rowH - 10}" rx="3" fill="${bad ? "url(#hatch)" : fillFor(j)}" ${bad ? `stroke="${css("--error")}"` : ""}>` +
+      svg += `<rect x="${a}" y="${y + 3}" width="${Math.max(2, b - a)}" height="${rowH - 10}" rx="3" fill="${bad ? "url(#hatch)" : fillFor(j)}" ${bad ? `stroke="${css("--danger")}"` : ""}>` +
         `<title>${esc(j.short)} · ${esc(jobWhat(j, run))} · ${esc(h.outcome)} ${dur(h.start, h.end)}${h.served_as ? " · overflow from the " + esc(j.capability) + " queue" : ""}</title></rect>`;
       if (b - a > 26) svg += `<text x="${a + 5}" y="${y + 17}" fill="#fff" font-size="11" pointer-events="none">${esc(j.short)}</text>`;
     }
   });
-  svg += `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="${css("--error")}" opacity=".45"/></pattern></defs></svg>`;
+  svg += `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="${css("--danger")}" opacity=".45"/></pattern></defs></svg>`;
   $("timeline").innerHTML = svg;
   const o = run.overlap || {};
   $("overlap").textContent = `${o.machines?.length || 0} machine${(o.machines?.length || 0) === 1 ? "" : "s"} worked on this run` +
