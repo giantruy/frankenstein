@@ -44,8 +44,9 @@ function checkGeneralPlan(plan, ctx) {
   const errors = [];
   if (!plan || !Array.isArray(plan.tasks)) return ['plan.tasks must be an array'];
   // no tasks is fine when a scanned image is attached: its OCR text goes straight to Gemma for the answer
+  // ... and when a chat follow-up only reworks the conversation (Gemma rewrites its earlier answer itself)
   const hasScan = (ctx.units || []).some(u => u.kind === 'image');
-  if (plan.tasks.length === 0 && !hasScan) return ['plan.tasks must be a non-empty array'];
+  if (plan.tasks.length === 0 && !hasScan && !ctx.has_history) return ['plan.tasks must be a non-empty array'];
   if (plan.tasks.length > 8) errors.push('too many tasks (max 8)');
   const caps = new Set(ctx.capabilities || []);
   const units = new Set((ctx.units || []).map(u => u.unit_id));

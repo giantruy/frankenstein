@@ -30,6 +30,10 @@ RUNS_DIR = os.path.join(ROOT, "runs")
 UI_DIR = os.path.join(ROOT, "ui")
 PACKETS_DIR = os.path.join(ROOT, "packets")
 TERMINAL = ("done", "failed")
+CHATS_DIR = os.path.join(RUNS_DIR, "_chats")
+CHAT_TURNS = 6           # earlier turns Gemma sees (newest first are kept)
+CHAT_ANSWER_CHARS = 1500  # per earlier answer, so the history fits Gemma's context
+CHAT_MAX_FILES = 12       # files carried over from earlier turns of the chat
 # Parallel overflow: when no device of a job's own capability is free, an idle device whose chat model can do the same
 # kind of work takes it (in this order), so independent jobs run side by side instead of queueing on one device.
 # Override with dispatcher.overflow in the config ({} turns it off). OCR, images and embeddings never overflow.
@@ -61,6 +65,15 @@ class Hub:
                             self.archived[rid] = json.load(f)
                     except (OSError, ValueError):
                         pass
+        self.chats: dict[str, dict] = {}  # conversations: {id, title, created, updated, runs: [run ids]}
+        if os.path.isdir(CHATS_DIR):
+            for fn in os.listdir(CHATS_DIR):
+                try:
+                    with open(os.path.join(CHATS_DIR, fn), encoding="utf-8") as f:
+                        c = json.load(f)
+                    self.chats[c["id"]] = c
+                except (OSError, ValueError, KeyError):
+                    pass
         threading.Thread(target=self._reaper, daemon=True).start()
 
     # ------------------------------------------------------------ events
@@ -822,19 +835,22 @@ class Hub:
         inventory = list(run["units"].values())
         caps = [c for c, dc in G.TASK_CAPS.items() if self._has_cap(dc)]
         ocr_ids = dict(run.get("ocr_jobs") or {})  # started in _pipeline, before planning
-        if not caps and not ocr_ids:
+        history = run["options"].get("history") or []  # earlier turns of this chat (question + answer)
+        if not caps and not ocr_ids and not history:
             raise RuntimeError("no device is online for any task capability")
         if ocr_ids:  # OCR takes well under a second per page: let Gemma plan with the text (bounded wait)
             self._wait_jobs(list(ocr_ids.values()), timeout_s=float(self.cfg["dispatcher"].get("ocr_before_plan_s", 20)))
         # 1. plan (Gemma) -----------------------------------------------------------
         run["status"] = "planning"; T["plan_start"] = now()
-        ctx = {"units": [{"unit_id": u["unit_id"], "kind": u["kind"]} for u in inventory], "capabilities": caps}
+        ctx = {"units": [{"unit_id": u["unit_id"], "kind": u["kind"]} for u in inventory], "capabilities": caps,
+               "has_history": bool(history)}
         if self.provider.offline:
             plan = G.rules_plan(run["question"], inventory, caps)
             coord.log("plan_general", {"state": "ok", "meta": {"provider": self.provider.label(), "model": "rules"}})
         else:
-            plan, rec = coord._call("plan_general", G.plan_prompt(run["question"], inventory, caps),
-                                    G.GENERAL_PLAN_SCHEMA, lambda o: G.validate_plan(o, inventory, caps), context=ctx)
+            plan, rec = coord._call("plan_general", G.plan_prompt(run["question"], inventory, caps, history),
+                                    G.GENERAL_PLAN_SCHEMA, lambda o: G.validate_plan(o, inventory, caps, bool(history)),
+                                    context=ctx)
             if rec.get("errors"):  # still invalid after the repair round: keep only tasks that can run
                 ids = set()
                 keep = []
@@ -848,7 +864,7 @@ class Hub:
                     t["depends_on"] = [d for d in t.get("depends_on") or [] if d in ids and d != t["id"]]
                 plan["tasks"] = keep
                 self.event("plan", f"plan had validation errors after repair; kept {len(keep)} runnable tasks", run_id=rid)
-                if not keep and not ocr_ids:
+                if not keep and not ocr_ids and not history:
                     raise RuntimeError("Gemma produced no runnable task")
         skipped = G.drop_scan_reading(plan, inventory)
         if skipped:
@@ -860,7 +876,8 @@ class Hub:
             self.event("plan", f"Gemma planned {len(plan['tasks'])} tasks: " +
                        ", ".join(f"{t['id']}={t['capability']}" for t in plan["tasks"]), run_id=rid)
         else:
-            self.event("plan", "Gemma needs no device task: it answers from the OCR text directly", run_id=rid)
+            self.event("plan", "Gemma needs no device task: it answers from the " +
+                       ("OCR text" if ocr_ids else "conversation") + " directly", run_id=rid)
         # 2. MiniLM picks passages for tasks that named none (OCR is already running since the run started) --------
         run["status"] = "extracting"
         needs_retrieval = [t for t in plan["tasks"] if not t.get("unit_ids") and t["capability"] in ("information", "writing", "reasoning")]
@@ -898,7 +915,7 @@ class Hub:
             if self.provider.offline:
                 out = G.rules_combine(plan, results, ocr_texts)
             else:
-                out, rec = coord._call("combine", G.combine_prompt(run["question"], plan, results, ocr_texts),
+                out, rec = coord._call("combine", G.combine_prompt(run["question"], plan, results, ocr_texts, history),
                                        G.COMBINE_SCHEMA, lambda o: G.validate_combine(o, plan))
         except CoordinatorError as e:
             out = G.rules_combine(plan, results, ocr_texts)
@@ -1045,6 +1062,79 @@ class Hub:
         except Exception as e:
             print("save failed", e)
 
+    # ------------------------------------------------------------ chats: several turns with the cluster
+    def _any_run(self, rid: str) -> dict | None:
+        """A run from this session (live view) or a finished one from an earlier session (saved view)."""
+        with self.lock:
+            if rid in self.runs:
+                return self.run_view(self.runs[rid])
+            return self.archived.get(rid)
+
+    def _save_chat(self, chat: dict):
+        os.makedirs(CHATS_DIR, exist_ok=True)
+        with open(os.path.join(CHATS_DIR, f"{chat['id']}.json"), "w", encoding="utf-8") as f:
+            json.dump(chat, f, indent=1)
+
+    def chat_context(self, chat_id: str | None, question: str, new_files: list[tuple[str, bytes]]):
+        """Find or start the chat for a new message. Returns (chat, history, carried files): history = the earlier
+        finished turns (question + answer, newest CHAT_TURNS, answers trimmed); carried = files attached earlier in
+        this chat that the new message did not replace, so follow-ups can still read them."""
+        with self.lock:
+            chat = self.chats.get(chat_id or "")
+            if not chat:
+                cid = time.strftime("%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:4]
+                title = re.sub(r"\s+", " ", question).strip()
+                chat = {"id": cid, "title": title[:70] + ("…" if len(title) > 70 else ""), "created": now(),
+                        "updated": now(), "runs": []}
+                self.chats[cid] = chat
+        history, carried, names = [], [], {n for n, _ in new_files}
+        for rid in reversed(chat["runs"]):
+            r = self._any_run(rid)
+            if not r:
+                continue
+            ans = ((r.get("general") or {}).get("answer") or {}).get("answer")
+            if ans and len(history) < CHAT_TURNS:
+                history.append({"question": r["question"], "answer": ans[:CHAT_ANSWER_CHARS] +
+                                ("…" if len(ans) > CHAT_ANSWER_CHARS else "")})
+            src = os.path.join(RUNS_DIR, os.path.basename(rid), "sources")
+            if os.path.isdir(src):
+                for fn in sorted(os.listdir(src)):
+                    if fn not in names and len(carried) + len(new_files) < CHAT_MAX_FILES:
+                        names.add(fn)
+                        with open(os.path.join(src, fn), "rb") as f:
+                            carried.append((fn, f.read()))
+        history.reverse()  # oldest first, like a transcript
+        return chat, history, carried
+
+    def add_chat_run(self, chat: dict, rid: str):
+        with self.lock:
+            chat["runs"].append(rid)
+            chat["updated"] = now()
+            self._save_chat(chat)
+
+    def chat_list(self) -> list[dict]:
+        with self.lock:
+            out = [{"id": c["id"], "title": c["title"], "updated": c["updated"], "turns": len(c["runs"])}
+                   for c in self.chats.values() if c["runs"]]
+        return sorted(out, key=lambda c: -c["updated"])[:100]
+
+    def chat_view(self, chat_id: str) -> dict | None:
+        chat = self.chats.get(chat_id)
+        if not chat:
+            return None
+        return {**chat, "turns": [v for v in (self._any_run(r) for r in chat["runs"]) if v]}
+
+    def delete_chat(self, chat_id: str) -> bool:
+        """Forget the conversation (its runs stay on the board)."""
+        with self.lock:
+            chat = self.chats.pop(chat_id, None)
+        if chat:
+            try:
+                os.remove(os.path.join(CHATS_DIR, f"{chat_id}.json"))
+            except OSError:
+                pass
+        return bool(chat)
+
     # ------------------------------------------------------------ views
     def run_view(self, run: dict) -> dict:
         jobs = [self.jobs[j] for j in run["jobs"] + [r["job_id"] for r in run["rechecks"]] if j in self.jobs]
@@ -1162,6 +1252,11 @@ def make_handler(hub: Hub):
                     return self._file(os.path.join(UI_DIR, os.path.basename(parts[1])))
                 if u.path == "/api/state":
                     return self._send(200, hub.state((q.get("run") or [None])[0]))
+                if u.path == "/api/chats":
+                    return self._send(200, {"chats": hub.chat_list()})
+                if parts[:2] == ["api", "chats"] and len(parts) == 3:
+                    view = hub.chat_view(parts[2])
+                    return self._send(200, view) if view else self._send(404, {"error": "unknown chat"})
                 if parts[:2] == ["api", "batch"] and len(parts) == 3:
                     with hub.lock:
                         ids = hub.batches.get(parts[2], [])
@@ -1228,8 +1323,18 @@ def make_handler(hub: Hub):
                         return self._send(400, {"error": "empty request"})
                     if opts.get("plan_file") and not os.path.normpath(opts["plan_file"]).startswith("bench"):
                         return self._send(400, {"error": "plan_file must live under bench/"})
+                    chat = None
+                    if opts.get("mode") == "general":  # every question belongs to a chat; follow-ups see earlier turns
+                        chat, hist, carried = hub.chat_context(opts.get("chat_id"), body.get("question") or "", files)
+                        opts = {**opts, "chat_id": chat["id"], "history": hist,
+                                "carried_files": [n for n, _ in carried]}
+                        files = files + carried
                     run = hub.create_run(body.get("question") or "", files, opts)
-                    return self._send(200, {"run_id": run["id"]})
+                    if chat:
+                        hub.add_chat_run(chat, run["id"])
+                    return self._send(200, {"run_id": run["id"], "chat_id": chat["id"] if chat else None})
+                if parts[:2] == ["api", "chats"] and len(parts) == 4 and parts[3] == "delete":
+                    return self._send(200 if hub.delete_chat(parts[2]) else 404, {"ok": True})
                 if u.path == "/api/batch":
                     bid = uuid.uuid4().hex[:8]
                     ids = []

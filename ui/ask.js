@@ -1,5 +1,7 @@
 "use strict";
-// Frankenstein simple page: ask -> watch the seam -> read the answer. Full detail lives at /board.
+// Frankenstein chat: talk to the cluster over several turns. Each message is one run (Gemma plans, machines work,
+// Gemma answers); the dispatcher keeps the chat, gives Gemma the earlier turns and keeps earlier files available.
+// Full detail of any run lives at /board.
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -8,10 +10,14 @@ const MACHINE = { pi5: "Raspberry Pi", debian4: "macbian", "win11-coder": "Coder
 const DOING = { information: "finding facts", writing: "writing", code: "coding", reasoning: "reasoning", image: "drawing" };
 const CAP_OF = { text: "information", summarize: "writing", code: "code", check: "reasoning", illustrate: "image", ocr: "ocr" };
 const name = (wid) => MACHINE[wid] || wid;
+const FINISHED = (st) => st === "done" || st === "error";
 
-let RUN = new URLSearchParams(location.search).get("run");
-let files = [];
-let timer = null;
+const params = new URLSearchParams(location.search);
+let CHAT = params.get("chat");
+let turns = [];          // run views of this chat, oldest first
+let files = [];          // files picked for the next message
+let poll = null;
+let sending = false;
 
 // ---------------------------------------------------------------- which machines are on
 async function refreshReady() {
@@ -19,11 +25,7 @@ async function refreshReady() {
     const s = await (await fetch("/api/state")).json();
     const on = s.workers.filter((w) => w.status !== "offline" && w.enabled !== false && (w.capabilities || []).some((c) => CAP_OF[c]));
     const r = $("ready");
-    if (!on.length) {
-      r.textContent = "No machines are on. Start the model servers, then reload this page.";
-      r.className = "ready none";
-      return;
-    }
+    if (!on.length) { r.textContent = "No machines are on. Start the model servers, then reload this page."; r.className = "ready none"; return; }
     const names = on.map((w) => name(w.worker_id));
     const list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
     r.textContent = `${on.length} machine${on.length === 1 ? "" : "s"} ready: ${list}.`;
@@ -31,7 +33,68 @@ async function refreshReady() {
   } catch { $("ready").textContent = "Can't reach Frankenstein. Check that the main laptop is running it."; }
 }
 refreshReady();
-setInterval(() => { if (!timer) refreshReady(); }, 8000);
+setInterval(() => { if (!poll) refreshReady(); }, 8000);
+
+// ---------------------------------------------------------------- chat list
+async function loadChats() {
+  let list = [];
+  try { list = (await (await fetch("/api/chats")).json()).chats || []; } catch { return; }
+  $("chatList").innerHTML = list.length ? list.map((c) =>
+    `<li><a href="/?chat=${encodeURIComponent(c.id)}" class="${c.id === CHAT ? "current" : ""}" data-chat="${esc(c.id)}"
+       title="${esc(c.title)}">${esc(c.title)}<small>${c.turns} message${c.turns === 1 ? "" : "s"} · ${ago(c.updated)}</small></a></li>`).join("")
+    : '<li class="empty">No chats yet.</li>';
+  $("chatList").querySelectorAll("a[data-chat]").forEach((a) => a.onclick = (e) => { e.preventDefault(); openChat(a.dataset.chat); closeChats(); });
+}
+function ago(t) {
+  const s = Date.now() / 1000 - t;
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return new Date(t * 1000).toLocaleDateString();
+}
+$("newChat").onclick = () => { openChat(null); closeChats(); $("q").focus(); };
+$("chatsToggle").onclick = () => {
+  const open = !document.body.classList.contains("chats-open");
+  document.body.classList.toggle("chats-open", open);
+  $("chatsToggle").setAttribute("aria-expanded", String(open));
+};
+const closeChats = () => { document.body.classList.remove("chats-open"); $("chatsToggle").setAttribute("aria-expanded", "false"); };
+$("deleteChat").onclick = async () => {
+  if (!CHAT || !confirm("Delete this chat? The machines' work stays on the machine details page.")) return;
+  await fetch(`/api/chats/${encodeURIComponent(CHAT)}/delete`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  openChat(null);
+  loadChats();
+};
+
+// ---------------------------------------------------------------- open a chat
+async function openChat(id) {
+  CHAT = id;
+  history.replaceState(null, "", id ? "?chat=" + encodeURIComponent(id) : "/");
+  turns = [];
+  drawnTurns = 0;
+  clearInterval(poll); poll = null;
+  if (id) await refreshChat();
+  draw();
+  loadChats();
+}
+async function refreshChat() {
+  if (!CHAT) return;
+  try {
+    const r = await fetch("/api/chats/" + encodeURIComponent(CHAT));
+    if (!r.ok) { CHAT = null; history.replaceState(null, "", "/"); return; }
+    const c = await r.json();
+    turns = c.turns || [];
+    $("chatTitle").textContent = c.title;
+  } catch { /* keep what we have */ }
+}
+function follow() {
+  clearInterval(poll);
+  poll = setInterval(async () => {
+    await refreshChat();
+    draw();
+    if (turns.every((t) => FINISHED(t.status))) { clearInterval(poll); poll = null; resetButton(); refreshReady(); loadChats(); }
+  }, 1500);
+}
 
 // ---------------------------------------------------------------- files
 $("addFiles").onclick = () => $("files").click();
@@ -42,97 +105,123 @@ function drawFiles() {
   $("fileList").querySelectorAll("button").forEach((b) => b.onclick = () => { files.splice(+b.dataset.i, 1); drawFiles(); });
 }
 const readFile = (f) => new Promise((res) => { const rd = new FileReader(); rd.onload = () => res({ name: f.name, data_b64: rd.result.split(",")[1] }); rd.readAsDataURL(f); });
+const docsOf = (run) => [...new Set(Object.values(run.units || {}).map((u) => u.doc).filter(Boolean))];
 
-// ---------------------------------------------------------------- ask
-$("q").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("askForm").requestSubmit(); });
+// ---------------------------------------------------------------- send a message
+$("q").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && (e.ctrlKey || e.metaKey || turns.length)) {
+    e.preventDefault(); $("askForm").requestSubmit();  // in a chat, Enter sends (Shift+Enter: new line)
+  }
+});
 $("askForm").onsubmit = async (e) => {
   e.preventDefault();
   const q = $("q").value.trim();
-  if (!q) { $("q").focus(); return; }
+  if (!q || sending) { $("q").focus(); return; }
+  sending = true;
   $("askBtn").disabled = true; $("askBtn").textContent = "Asking…";
   try {
-    const body = { question: q, files: await Promise.all(files.map(readFile)), options: { mode: "general", illustration: false } };
+    const body = { question: q, files: await Promise.all(files.map(readFile)),
+      options: { mode: "general", illustration: false, ...(CHAT ? { chat_id: CHAT } : {}) } };
     const r = await fetch("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json();
     if (!j.run_id) throw new Error(j.error || "no run id");
-    RUN = j.run_id;
-    history.replaceState(null, "", "?run=" + RUN);
-    files = []; drawFiles();
+    if (j.chat_id && j.chat_id !== CHAT) { CHAT = j.chat_id; history.replaceState(null, "", "?chat=" + encodeURIComponent(CHAT)); }
+    $("q").value = ""; files = []; drawFiles();
+    await refreshChat();
+    draw();
     follow();
+    loadChats();
   } catch (err) {
-    showRun(); $("status").textContent = `Frankenstein didn't accept the request: ${err.message}. Check the main laptop and ask again.`;
-    $("status").className = "status err"; resetButton();
-  }
+    alertTurn(`Frankenstein didn't accept the message: ${err.message}. Check the main laptop and try again.`);
+    resetButton();
+  } finally { sending = false; }
 };
-const resetButton = () => { $("askBtn").disabled = false; $("askBtn").textContent = "Ask"; };
-const showRun = () => { $("run").hidden = false; };
-
-// ---------------------------------------------------------------- follow a run
-function follow() {
-  showRun();
-  clearInterval(timer);
-  tick();
-  timer = setInterval(tick, 1500);
-}
-async function tick() {
-  let run;
-  try { run = (await (await fetch("/api/state?run=" + encodeURIComponent(RUN))).json()).run; } catch { return; }
-  if (!run) return;
-  $("detailsLink").href = "/board?run=" + encodeURIComponent(run.id);
-  if (!$("q").value && run.question) $("q").value = run.question;
-  draw(run);
-  if (run.status === "done" || run.status === "error") { clearInterval(timer); timer = null; resetButton(); refreshReady(); }
+const resetButton = () => { $("askBtn").disabled = false; $("askBtn").textContent = turns.length ? "Send" : "Ask"; };
+function alertTurn(msg) {
+  const li = document.createElement("li");
+  li.className = "turn"; li.innerHTML = `<p class="status err">${esc(msg)}</p>`;
+  $("thread").appendChild(li);
 }
 
-function draw(run) {
-  const g = run.general || {}, plan = g.plan, res = g.results || {}, st = run.status;
+// ---------------------------------------------------------------- draw the conversation
+function draw() {
+  const inChat = turns.length > 0;
+  $("intro").hidden = inChat;
+  $("chatHead").hidden = !inChat;
+  document.body.classList.toggle("in-chat", inChat);
+  $("q").placeholder = inChat ? "Reply, or ask a follow-up. Enter sends, Shift+Enter adds a line."
+    : "Ask a question, give it a writing or coding job, or attach files and ask about them.";
+  if (!poll) resetButton();
+  const last = turns[turns.length - 1];
+  if (last) $("detailsLink").href = "/board?run=" + encodeURIComponent(last.id);
+  const docs = [...new Set(turns.flatMap(docsOf))];
+  $("chatFiles").hidden = !docs.length;
+  $("chatFiles").textContent = docs.length ? `Files in this chat: ${docs.join(", ")}. Follow-ups can use them.` : "";
+  const grew = turns.length > drawnTurns;
+  const openHow = [...$("thread").querySelectorAll("details.how")].map((d) => d.open);  // keep what the reader opened
+  $("thread").innerHTML = turns.map((run, i) => turnHTML(run, i === turns.length - 1)).join("");
+  $("thread").querySelectorAll("details.how").forEach((d, i) => { if (openHow[i]) d.open = true; });
+  if (grew && drawnTurns) $("thread").lastElementChild?.scrollIntoView({ behavior: "smooth", block: "start" });
+  drawnTurns = turns.length;
+}
+let drawnTurns = 0;
+
+function turnHTML(run, latest) {
+  const g = run.general || {}, out = g.answer, st = run.status;
+  const own = docsOf(run).filter((d) => !((run.options || {}).carried_files || []).includes(d));
+  let h = `<li class="turn"><div class="you"><div class="bubble">${esc(run.question)}</div>` +
+    (own.length ? `<div class="attached">${own.map(esc).join(", ")}</div>` : "") + `</div><div class="reply">`;
+  if (!FINISHED(st) || (latest && st === "error")) h += progressHTML(run);
+  if (out) {
+    const res = g.results || {};
+    const imgs = Object.values(res).filter((r) => r.image_url).map((r) => `<img src="${esc(r.image_url)}" alt="Image made by ${esc(name(r.device))}">`).join("");
+    h += `<article class="answer">${(run.coordinator_fallback || []).length
+      ? `<p class="status err">Gemma couldn't combine the results, so each machine's work is shown as it came back.</p>` : ""}${render(out.answer)}${imgs}</article>`;
+    const open = out.open_questions || [];
+    if (open.length) h += `<section class="open"><h2>Still open</h2><ul>${open.map((q) => `<li>${esc(q)}</li>`).join("")}</ul></section>`;
+    h += howHTML(run);
+  } else if (st === "error" && !latest) {
+    h += `<p class="status err">This message didn't finish: ${esc(run.error || "")}</p>`;
+  }
+  return h + "</div></li>";
+}
+
+function progressHTML(run) {
+  const g = run.general || {}, plan = g.plan, st = run.status;
   const jobOf = (tid) => (run.jobs || []).find((j) => j.short === tid) || {};
-  // the seam
-  const steps = [{ label: "Your request", cls: "done" },
+  const steps = [{ label: "Your message", cls: "done" },
     { label: "Gemma plans", cls: st === "planning" || st === "submitted" ? "active" : plan ? "done" : st === "error" ? "failed" : "" }];
   for (const t of (plan && plan.tasks) || []) {
     const j = jobOf(t.id), last = (j.history || [])[(j.history || []).length - 1];
-    const who = last ? name(last.worker) : "waiting for a machine";
     const cls = j.state === "done" ? "done" : j.state === "failed" ? "failed" : j.state === "leased" ? "active" : "";
-    steps.push({ label: `${who} ${DOING[t.capability] || t.capability}`, cls });
+    steps.push({ label: `${last ? name(last.worker) : "waiting for a machine"} ${DOING[t.capability] || t.capability}`, cls });
   }
   if (!plan) steps.push({ label: "Machines", cls: "" });
-  steps.push({ label: "Gemma combines", cls: st === "finalizing" ? "active" : g.answer ? "done" : "" });
-  steps.push({ label: "Answer", cls: st === "done" ? "done" : "" });
-  $("seam").innerHTML = steps.map((s) => `<li class="${s.cls}"><span class="step">${esc(s.label)}</span></li>`).join("");
-  // status line
+  steps.push({ label: "Gemma answers", cls: st === "finalizing" ? "active" : g.answer ? "done" : "" });
   const busy = ((plan && plan.tasks) || []).filter((t) => jobOf(t.id).state === "leased").map((t) => name(jobOf(t.id).history.slice(-1)[0].worker));
-  const s = $("status");
-  s.className = "status";
-  if (st === "error") {
-    s.className = "status err";
-    s.innerHTML = `The cluster couldn't finish: ${esc(run.error)}. Ask again, or open <a href="/board?run=${esc(run.id)}">machine details</a> to see which machine stopped.`;
-  } else if (st === "planning" || st === "submitted") s.textContent = "Gemma is reading your request and deciding which machines should help.";
-  else if (st === "finalizing") s.textContent = "Gemma is putting the machines' work together.";
-  else if (st === "done") s.textContent = `Done in ${Math.round(run.timing.done - run.timing.submitted)} seconds.`;
-  else s.textContent = busy.length ? `${busy.join(" and ")} ${busy.length === 1 ? "is" : "are"} working on it.` : "Waiting for a free machine.";
-  // answer
-  const out = g.answer;
-  $("answer").hidden = !out;
-  if (out) {
-    const imgs = Object.values(res).filter((r) => r.image_url).map((r) => `<img src="${esc(r.image_url)}" alt="Image made by ${esc(name(r.device))}">`).join("");
-    $("answer").innerHTML = (run.coordinator_fallback || []).length
-      ? `<p class="status err">Gemma couldn't combine the results, so each machine's work is shown as it came back.</p>` + render(out.answer) + imgs
-      : render(out.answer) + imgs;
-    const open = out.open_questions || [];
-    $("open").hidden = !open.length;
-    $("openList").innerHTML = open.map((q) => `<li>${esc(q)}</li>`).join("");
+  let status;
+  if (st === "error") status = `<p class="status err">The cluster couldn't finish: ${esc(run.error)}. Send it again, or open <a href="/board?run=${esc(run.id)}">machine details</a> to see which machine stopped.</p>`;
+  else status = `<p class="status">${esc(st === "planning" || st === "submitted" ? "Gemma is reading the conversation and deciding which machines should help."
+    : st === "finalizing" ? "Gemma is putting the machines' work together."
+    : busy.length ? `${busy.join(" and ")} ${busy.length === 1 ? "is" : "are"} working on it.` : plan && !plan.tasks.length ? "Gemma is answering from the conversation." : "Waiting for a free machine.")}</p>`;
+  return `<ol class="seam" aria-label="Progress">${steps.map((s) => `<li class="${s.cls}"><span class="step">${esc(s.label)}</span></li>`).join("")}</ol>${status}`;
+}
+
+function howHTML(run) {
+  const g = run.general || {}, plan = g.plan, res = g.results || {};
+  const jobOf = (tid) => (run.jobs || []).find((j) => j.short === tid) || {};
+  const secs = run.timing && run.timing.done ? Math.round(run.timing.done - run.timing.submitted) : null;
+  if (!plan || !plan.tasks.length) {
+    return `<p class="meta">${secs != null ? `${secs} s · ` : ""}answered by Gemma from the conversation${docsOf(run).length ? " and files" : ""} · <a href="/board?run=${esc(run.id)}">details</a></p>`;
   }
-  // how each machine helped
-  $("how").hidden = !plan;
-  if (plan) {
-    $("howList").innerHTML = plan.tasks.map((t) => {
-      const r = res[t.id] || {}, j = jobOf(t.id), last = (j.history || [])[(j.history || []).length - 1];
-      const who = last ? `<b>${esc(name(last.worker))}</b> (${esc(last.model || "")})` : "not started";
-      const body = r.image_url ? `<img src="${esc(r.image_url)}" alt="">` : r.text ? render(r.text) : r.error ? `<p class="status err">Failed: ${esc(r.error)}</p>` : "";
-      return `<div class="task"><div class="task-head">${who} ${esc(DOING[t.capability] || t.capability)}${r.seconds ? `, ${r.seconds} s` : ""}: ${esc(t.instruction)}</div><div class="task-body">${body}</div></div>`;
-    }).join("");
-  }
+  const rows = plan.tasks.map((t) => {
+    const r = res[t.id] || {}, j = jobOf(t.id), last = (j.history || [])[(j.history || []).length - 1];
+    const who = last ? `<b>${esc(name(last.worker))}</b> (${esc(last.model || "")})` : "not started";
+    const body = r.image_url ? `<img src="${esc(r.image_url)}" alt="">` : r.text ? render(r.text) : r.error ? `<p class="status err">Failed: ${esc(r.error)}</p>` : "";
+    return `<div class="task"><div class="task-head">${who} ${esc(DOING[t.capability] || t.capability)}${r.seconds ? `, ${r.seconds} s` : ""}: ${esc(t.instruction)}</div><div class="task-body">${body}</div></div>`;
+  }).join("");
+  return `<details class="how"><summary>How each machine helped${secs != null ? ` · ${secs} s` : ""}</summary>${rows}
+    <p class="meta"><a href="/board?run=${esc(run.id)}">Machine details for this message</a></p></details>`;
 }
 
 // ---------------------------------------------------------------- safe, small markdown: escape first, then format
@@ -156,4 +245,15 @@ function render(md) {
   return html.replace(/<p>\u0000(\d+)\u0000<\/p>|\u0000(\d+)\u0000/g, (m, a, b) => `<pre><code>${esc(blocks[+(a ?? b)])}</code></pre>`);
 }
 
-if (RUN) follow();
+// ---------------------------------------------------------------- start
+(async () => {
+  const run = params.get("run");  // old links (?run=...) open the chat that message belongs to
+  if (!CHAT && run) {
+    try {
+      const v = (await (await fetch("/api/state?run=" + encodeURIComponent(run))).json()).run;
+      if (v && v.options && v.options.chat_id) CHAT = v.options.chat_id;
+    } catch { /* fall through to a new chat */ }
+  }
+  await openChat(CHAT);
+  if (turns.some((t) => !FINISHED(t.status))) follow();
+})();

@@ -66,12 +66,24 @@ def _preview(u: dict) -> str:
     return (u.get("preview") or "")[:200]
 
 
-def plan_prompt(question: str, inventory: list[dict], caps: list[str]) -> str:
+def _history_block(history) -> str:
+    """Earlier turns of this chat (oldest first). Each answer was already trimmed by the dispatcher."""
+    if not history:
+        return ""
+    turns = "\n\n".join(f"USER: {h['question']}\nYOU ANSWERED: {h['answer']}" for h in history)
+    return f"CONVERSATION SO FAR (earlier turns of this chat, oldest first):\n{turns}\n\n"
+
+
+def plan_prompt(question: str, inventory: list[dict], caps: list[str], history=None) -> str:
     inv = [{"unit_id": u["unit_id"],
             "kind": "scanned image, already OCR'd by the OCR device (OCR text below)" if u["kind"] == "image" else "text",
             "preview": _preview(u)} for u in inventory]
     capl = "\n".join(f"- {c}: {CAP_HELP[c]}" for c in caps) or "(none online)"
-    return (f"USER REQUEST:\n{question}\n\nATTACHED FILES (one unit per page / message / image):\n"
+    follow = ("- This is a FOLLOW-UP in a chat: resolve words like 'it', 'that', 'the second one' from the conversation. "
+              "The small models never see the conversation, so copy the facts a task needs into its instruction. If "
+              "the request only changes your earlier answer (shorter, another tone, explain a part, translate), "
+              "return tasks: [] and you will rewrite it yourself.\n") if history else ""
+    return (_history_block(history) + f"USER REQUEST:\n{question}\n\nATTACHED FILES (one unit per page / message / image):\n"
             f"{json.dumps(inv, indent=1) if inv else '(none)'}\n\n"
             f"DEVICES AVAILABLE (capability: what its small model is good at):\n{capl}\n\n"
             "Plan how the cluster answers the request:\n"
@@ -80,6 +92,7 @@ def plan_prompt(question: str, inventory: list[dict], caps: list[str]) -> str:
             "- Scanned images are read by the OCR device, not by a task: you get their full OCR text when you write the "
             "final answer. NEVER plan a task only to read, transcribe or say what an image says. If the request is only "
             "that, return tasks: [].\n"
+            + follow +
             "- capability: only from the list above.\n"
             "- PARALLEL BY DEFAULT: tasks run at the same time on different devices. depends_on makes a task WAIT, so use "
             "it ONLY when the task cannot even start without that task's output (e.g. an image that must show a number "
@@ -90,11 +103,12 @@ def plan_prompt(question: str, inventory: list[dict], caps: list[str]) -> str:
             "- combine: one sentence on how you will merge the results into the final answer.")
 
 
-def validate_plan(obj: dict, inventory: list[dict], caps: list[str]):
+def validate_plan(obj: dict, inventory: list[dict], caps: list[str], has_history: bool = False):
     errs = []
     units = {u["unit_id"] for u in inventory}
     tasks = obj.get("tasks") or []
-    if not tasks and not any(u["kind"] == "image" for u in inventory):  # no tasks is fine when OCR text answers it
+    # no tasks is fine when OCR text answers it, or when a follow-up only reworks the conversation
+    if not tasks and not has_history and not any(u["kind"] == "image" for u in inventory):
         errs.append("plan has no tasks")
     if len(tasks) > 8:
         errs.append("too many tasks (max 8)")
@@ -169,7 +183,7 @@ def _ocr_block(ocr_texts) -> str:
     return f"OCR TEXT OF THE SCANNED FILES (PP-OCRv6 on the OCR device):\n{json.dumps(rows, indent=1)}\n\n"
 
 
-def combine_prompt(question: str, plan: dict, results: dict, ocr_texts=None) -> str:
+def combine_prompt(question: str, plan: dict, results: dict, ocr_texts=None, history=None) -> str:
     rows = []
     for t in plan["tasks"]:
         r = results.get(t["id"]) or {}
@@ -181,10 +195,14 @@ def combine_prompt(question: str, plan: dict, results: dict, ocr_texts=None) -> 
             out = (r.get("text") or "")[:2500]
         rows.append({"task": t["id"], "capability": t["capability"], "device": r.get("device"), "model": r.get("model"),
                      "instruction": t["instruction"], "output": out})
-    return (f"USER REQUEST:\n{question}\n\nYOUR PLAN: {plan.get('summary', '')}\nCOMBINE: {plan.get('combine', '')}\n\n"
+    return (_history_block(history) +
+            f"USER REQUEST:\n{question}\n\nYOUR PLAN: {plan.get('summary', '')}\nCOMBINE: {plan.get('combine', '')}\n\n"
             + _ocr_block(ocr_texts) +
             f"RESULTS FROM THE CLUSTER (each task ran on the device named):\n{json.dumps(rows, indent=1) if rows else '(no tasks)'}\n\n"
             "Write the final answer for the user:\n"
+            + ("- This is a follow-up in a chat: answer the new request in the context of the conversation above (it may "
+               "ask you to change or continue your earlier answer). Do not repeat earlier answers unless asked.\n"
+               if history else "") +
             "- If the user asked what a scanned file says, answer from its OCR text above (clean up obvious OCR slips).\n"
             "- answer: complete and well organized (markdown allowed), covering EVERY part of the request. Use the task "
             "outputs; correct obvious mistakes of the small models instead of copying them; keep facts traceable by naming "

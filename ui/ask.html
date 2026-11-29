@@ -7,42 +7,47 @@
 <link rel="stylesheet" href="/ui/ask.css">
 </head>
 <body>
-<div class="page">
-  <header class="top">
-    <a class="brand" href="/">Frankenstein</a>
-    <a class="details" href="/board" id="detailsLink">Machine details</a>
-  </header>
+<div class="shell">
+  <aside class="chats" id="chats" aria-label="Your chats">
+    <button type="button" class="newchat" id="newChat">New chat</button>
+    <h2 class="chats-h">Chats</h2>
+    <ul class="chatlist" id="chatList"></ul>
+  </aside>
 
-  <main>
-    <h1>What should the cluster do?</h1>
+  <div class="page">
+    <header class="top">
+      <a class="brand" href="/">Frankenstein</a>
+      <span class="top-r">
+        <button type="button" class="linkish" id="chatsToggle" aria-controls="chats" aria-expanded="false">Chats</button>
+        <a class="details" href="/board" id="detailsLink">Machine details</a>
+      </span>
+    </header>
 
-    <form id="askForm" class="composer" autocomplete="off">
-      <label class="sr-only" for="q">Your request</label>
-      <textarea id="q" rows="3" placeholder="Ask a question, give it a writing or coding job, or attach files and ask about them."></textarea>
-      <div class="composer-row">
-        <input type="file" id="files" multiple accept=".txt,.eml,.md,.pdf,.png,.jpg,.jpeg" hidden>
-        <button type="button" class="ghost" id="addFiles">Add files</button>
-        <ul class="filelist" id="fileList" aria-label="Attached files"></ul>
-        <button type="submit" class="ask" id="askBtn">Ask</button>
+    <main>
+      <div class="intro" id="intro">
+        <h1>What should the cluster do?</h1>
       </div>
-    </form>
+      <div class="chathead" id="chatHead" hidden>
+        <h1 id="chatTitle"></h1>
+        <button type="button" class="linkish danger" id="deleteChat">Delete chat</button>
+      </div>
 
-    <p class="ready" id="ready" aria-live="polite">Checking which machines are on…</p>
+      <ol class="thread" id="thread" aria-live="polite"></ol>
 
-    <section class="run" id="run" hidden>
-      <ol class="seam" id="seam" aria-label="Progress"></ol>
-      <p class="status" id="status" aria-live="polite"></p>
-      <article class="answer" id="answer" hidden></article>
-      <section class="open" id="open" hidden>
-        <h2>Still open</h2>
-        <ul id="openList"></ul>
-      </section>
-      <details class="how" id="how" hidden>
-        <summary>How each machine helped</summary>
-        <div id="howList"></div>
-      </details>
-    </section>
-  </main>
+      <form id="askForm" class="composer" autocomplete="off">
+        <label class="sr-only" for="q">Your message</label>
+        <p class="chatfiles" id="chatFiles" hidden></p>
+        <textarea id="q" rows="3" placeholder="Ask a question, give it a writing or coding job, or attach files and ask about them."></textarea>
+        <div class="composer-row">
+          <input type="file" id="files" multiple accept=".txt,.eml,.md,.pdf,.png,.jpg,.jpeg" hidden>
+          <button type="button" class="ghost" id="addFiles">Add files</button>
+          <ul class="filelist" id="fileList" aria-label="Attached files"></ul>
+          <button type="submit" class="ask" id="askBtn">Ask</button>
+        </div>
+      </form>
+      <p class="ready" id="ready" aria-live="polite">Checking which machines are on…</p>
+    </main>
+  </div>
 </div>
 <script src="/ui/ask.js"></script>
 </body>

@@ -53,6 +53,13 @@ then copy each `secrets/<name>.key` back to its device.
 
 ## Ask the cluster (general mode)
 
+**Chats.** The page at `http://<main-laptop>:8700/` is a chat:
+- **Follow-ups:** "make it shorter" or "now in Spanish" work, because the dispatcher gives Gemma the last 6 turns of the
+  chat. If a follow-up only reworks the previous answer, Gemma answers it without using any device.
+- **Files:** files attached earlier in a chat stay available to later messages.
+- **Storage:** chats are kept on the main laptop in `runs/_chats/`, so they open from any machine on the network and
+  survive a restart. Find them in the side list, or start fresh with **New chat**.
+
 Frontend → Gemma → cluster → Gemma → answer. Type any request on the job board (`http://<main-laptop>:8700/`),
 attach files if needed, and click **Ask the cluster**:
 
