@@ -27,6 +27,14 @@
           "port": 8090,
           "model": "ggml-org/gemma-4-E2B-it-GGUF:Q4_0",
           "quant": "Q4_0"
+        },
+        {
+          "name": "web",
+          "kind": "web",
+          "capability": "web",
+          "port": 8095,
+          "model": "web search (duckduckgo)",
+          "note": "python -m services.web_server --port 8095 --key-file secrets/main.key (localhost only)"
         }
       ]
     },
@@ -161,5 +169,5 @@
     }
   ],
   "benchmark_placement_note": "For the solo-vs-cluster comparison the same text model must run on 2+ devices. Recommended (see docs/DEVICES.md): add a second llama-server with qwen2.5-1.5b-instruct-q4_k_m on win10-sd (32 GB) and win10-think, as services {name: 'qwen', capability: 'text', port: 8082}.",
-  "_url_option": "Any OpenAI-compatible server (llama-server, LM Studio, Ollama, vLLM, ...): instead of host + port a service may give \"url\": \"http://192.168.x.x:1234/v1\". Set \"model\" to the exact id the server lists at GET /v1/models. The server's API key goes into the n8n OpenAI credential 'Frankenstein <device id> \u00b7 OpenAI API' (API Key field), never here."
+  "_url_option": "Any OpenAI-compatible server (llama-server, LM Studio, Ollama, vLLM, ...): instead of host + port a service may give \"url\": \"http://192.168.x.x:1234/v1\". Set \"model\" to the exact id the server lists at GET /v1/models. The server's API key goes into the n8n OpenAI credential 'Frankenstein <device id> · OpenAI API' (API Key field), never here."
 }

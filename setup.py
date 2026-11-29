@@ -610,6 +610,15 @@ def main():
         plan["coordinator"] = {"name": "gemma", "kind": "llama_chat", "capability": "coordinate", "port": 8090,
                                "model": model_file_stem(cm), "hf": cm["hf"], "ctx": ctx}
         ui.ok(f"coordinator: {cm['label']}, context {ctx}")
+        web = ans.get("web_search", lambda: ui.choose("Let the cluster search the web?", [
+            ("duckduckgo", "Yes, with DuckDuckGo", "recommended: no account or key; your search words go to DuckDuckGo"),
+            ("searxng", "Yes, with my own SearXNG", "self-hosted metasearch at http://127.0.0.1:8888 (json format on)"),
+            ("brave", "Yes, with the Brave Search API", "needs an API key in secrets/brave.key"),
+            ("off", "No web search", "answers come only from the models and your files")]))
+        if web != "off":
+            plan["web"] = {"name": "web", "kind": "web", "capability": "web", "port": 8095,
+                           "model": f"web search ({web})", "backend": web}
+            ui.ok(f"web search: {web}, on this laptop only (localhost:8095)")
     if role in ("device", "allinone"):
         plan["services"] = choose_services(ui, ans, "", free_gb if role == "device" else max(0.0, free_gb - 5),
                                            cpu_only, exclude_ports=(8090, 8700, 5678) if role == "allinone" else ())
@@ -649,9 +658,10 @@ def main():
     hw = {"os": dict(OS_CHOICES)[os_name], "arch": platform.machine().lower() if here else None,
           "ram_gb": (round(total_gb, 1) or None) if here else None, "accel": "cpu" if cpu_only else "gpu if available"}
     host = "127.0.0.1" if role != "device" else lan_ip()
-    clean = lambda s: {k: v for k, v in s.items() if k not in ("hf", "ctx")}  # noqa: E731
+    clean = lambda s: {k: v for k, v in s.items() if k not in ("hf", "ctx", "backend")}  # noqa: E731
     me = {"id": device_id, "label": label, "host": host, "hardware": hw,
           "services": ([clean(plan["coordinator"])] if "coordinator" in plan else []) +
+                      ([clean(plan["web"])] if "web" in plan else []) +
                       [clean(s) for s in plan.get("services", [])]}
     key_file = f"secrets{sep}{device_id}.key"
     lines = []
@@ -721,6 +731,9 @@ def main():
         lines.append(("Gemma", [llama or "llama-server"] + llama_args(plan["coordinator"], key_file, True, cpu_only, 0), {}))
         lines.append(("n8n", [n8n or ("n8n.cmd" if os_name == "windows" else "n8n"), "start"],
                       {"EXECUTIONS_DATA_SAVE_ON_SUCCESS": "none", "N8N_SECURE_COOKIE": "false"}))
+        if "web" in plan:  # bound to localhost: only n8n on this laptop calls it
+            lines.append(("Web search", [py_cmd, "-m", "services.web_server", "--host", "127.0.0.1", "--port", "8095",
+                                         "--key-file", key_file, "--backend", plan["web"]["backend"]], {}))
 
     for s in plan.get("services", []):
         pyx = py_svc.get("ocr" if s["kind"] == "ppocr" else "sd", py_cmd)

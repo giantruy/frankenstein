@@ -27,7 +27,7 @@
   },
   {
    "parameters": {
-    "jsCode": "const ROUTES = {\"pi5/qwen\": {\"index\": 0, \"kind\": \"llama_chat\"}, \"pi5/minilm\": {\"index\": 1, \"kind\": \"embed\"}, \"debian4/lfm-instruct\": {\"index\": 2, \"kind\": \"llama_chat\"}, \"win11-coder/coder\": {\"index\": 3, \"kind\": \"llama_chat\"}, \"win11-ocr/ppocr\": {\"index\": 4, \"kind\": \"ppocr\"}, \"win10-sd/sd-turbo\": {\"index\": 5, \"kind\": \"sd\"}, \"win10-think/lfm-thinking\": {\"index\": 6, \"kind\": \"llama_chat\"}};\nconst ALLOWED = {\"llama_chat\": [\"/v1/chat/completions\"], \"embed\": [\"/v1/embeddings\"], \"ppocr\": [\"/ocr\"], \"sd\": [\"/generate\"]};\nconst b = $json.body || {};\nconst r = ROUTES[`${b.device}/${b.service}`];\nif (!r) return [{ json: { route: -1, error: `unknown device/service ${b.device}/${b.service}` } }];\nif (!(ALLOWED[r.kind] || []).includes(b.path)) return [{ json: { route: -1, error: `path ${b.path} not allowed` } }];\nreturn [{ json: { route: r.index, path: b.path, body: b.body || {}, timeout_ms: Math.min(Number(b.timeout_ms) || 300000, 900000) } }];"
+    "jsCode": "const ROUTES = {\"main/web\": {\"index\": 0, \"kind\": \"web\"}, \"pi5/qwen\": {\"index\": 1, \"kind\": \"llama_chat\"}, \"pi5/minilm\": {\"index\": 2, \"kind\": \"embed\"}, \"debian4/lfm-instruct\": {\"index\": 3, \"kind\": \"llama_chat\"}, \"win11-coder/coder\": {\"index\": 4, \"kind\": \"llama_chat\"}, \"win11-ocr/ppocr\": {\"index\": 5, \"kind\": \"ppocr\"}, \"win10-sd/sd-turbo\": {\"index\": 6, \"kind\": \"sd\"}, \"win10-think/lfm-thinking\": {\"index\": 7, \"kind\": \"llama_chat\"}};\nconst ALLOWED = {\"llama_chat\": [\"/v1/chat/completions\"], \"embed\": [\"/v1/embeddings\"], \"ppocr\": [\"/ocr\"], \"sd\": [\"/generate\"], \"web\": [\"/search\"]};\nconst b = $json.body || {};\nconst r = ROUTES[`${b.device}/${b.service}`];\nif (!r) return [{ json: { route: -1, error: `unknown device/service ${b.device}/${b.service}` } }];\nif (!(ALLOWED[r.kind] || []).includes(b.path)) return [{ json: { route: -1, error: `path ${b.path} not allowed` } }];\nreturn [{ json: { route: r.index, path: b.path, body: b.body || {}, timeout_ms: Math.min(Number(b.timeout_ms) || 300000, 900000) } }];"
    },
    "id": "69c2b763-afbd-5d1a-bef0-ca4084bd0b91",
    "name": "Route (allow-list)",
@@ -41,8 +41,8 @@
   {
    "parameters": {
     "mode": "expression",
-    "numberOutputs": 8,
-    "output": "={{ $json.route < 0 ? 7 : $json.route }}",
+    "numberOutputs": 9,
+    "output": "={{ $json.route < 0 ? 8 : $json.route }}",
     "options": {}
    },
    "id": "8389d881-4e09-533b-aab4-679ac8ebc24a",
@@ -53,6 +53,40 @@
     440,
     220
    ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=http://127.0.0.1:8095{{ $json.path }}",
+    "options": {
+     "timeout": "={{ $json.timeout_ms }}",
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    },
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "openAiApi",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json.body) }}"
+   },
+   "id": "e5846690-19b1-5eee-8c59-0086ca2b9991",
+   "name": "Call main / web",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    700,
+    0
+   ],
+   "credentials": {
+    "openAiApi": {
+     "id": "f498905736cbbdf0",
+     "name": "Frankenstein main \u00b7 OpenAI API"
+    }
+   }
   },
   {
    "parameters": {
@@ -79,7 +113,7 @@
    "typeVersion": 4.2,
    "position": [
     700,
-    0
+    110
    ],
    "credentials": {
     "openAiApi": {
@@ -113,7 +147,7 @@
    "typeVersion": 4.2,
    "position": [
     700,
-    110
+    220
    ],
    "credentials": {
     "openAiApi": {
@@ -147,7 +181,7 @@
    "typeVersion": 4.2,
    "position": [
     700,
-    220
+    330
    ],
    "credentials": {
     "openAiApi": {
@@ -181,7 +215,7 @@
    "typeVersion": 4.2,
    "position": [
     700,
-    330
+    440
    ],
    "credentials": {
     "openAiApi": {
@@ -215,7 +249,7 @@
    "typeVersion": 4.2,
    "position": [
     700,
-    440
+    550
    ],
    "credentials": {
     "openAiApi": {
@@ -249,7 +283,7 @@
    "typeVersion": 4.2,
    "position": [
     700,
-    550
+    660
    ],
    "credentials": {
     "openAiApi": {
@@ -283,7 +317,7 @@
    "typeVersion": 4.2,
    "position": [
     700,
-    660
+    770
    ],
    "credentials": {
     "openAiApi": {
@@ -321,7 +355,7 @@
    "typeVersion": 1.1,
    "position": [
     700,
-    770
+    880
    ]
   },
   {
@@ -338,7 +372,7 @@
    "typeVersion": 2,
    "position": [
     0,
-    1030
+    1140
    ],
    "webhookId": "0331ba70-6633-53ba-8706-2d086da6b78f",
    "credentials": {
@@ -373,7 +407,7 @@
    "typeVersion": 4.2,
    "position": [
     240,
-    1030
+    1140
    ],
    "credentials": {
     "openAiApi": {
@@ -392,7 +426,7 @@
    "typeVersion": 2,
    "position": [
     480,
-    1030
+    1140
    ]
   },
   {
@@ -407,7 +441,7 @@
    "typeVersion": 1.1,
    "position": [
     720,
-    1030
+    1140
    ]
   },
   {
@@ -424,7 +458,7 @@
    "typeVersion": 2,
    "position": [
     0,
-    1430
+    1540
    ],
    "webhookId": "7f706f95-1e5d-53e6-abfa-6b69b4f3feff",
    "credentials": {
@@ -457,7 +491,7 @@
    "typeVersion": 4.2,
    "position": [
     220,
-    1430
+    1540
    ]
   },
   {
@@ -472,7 +506,7 @@
    "typeVersion": 1.1,
    "position": [
     440,
-    1290
+    1400
    ]
   },
   {
@@ -486,7 +520,7 @@
    "typeVersion": 1.1,
    "position": [
     440,
-    1530
+    1640
    ],
    "webhookId": "ed084824-9baa-5bd1-911f-6888055577cd"
   },
@@ -510,7 +544,7 @@
    "typeVersion": 4.2,
    "position": [
     660,
-    1530
+    1640
    ]
   },
   {
@@ -523,7 +557,7 @@
    "typeVersion": 2,
    "position": [
     880,
-    1530
+    1640
    ]
   },
   {
@@ -556,7 +590,7 @@
    "typeVersion": 2,
    "position": [
     1100,
-    1530
+    1640
    ]
   },
   {
@@ -569,7 +603,7 @@
    "typeVersion": 2,
    "position": [
     1320,
-    1430
+    1540
    ]
   }
  ],
@@ -598,6 +632,13 @@
   },
   "Pick device": {
    "main": [
+    [
+     {
+      "node": "Call main / web",
+      "type": "main",
+      "index": 0
+     }
+    ],
     [
      {
       "node": "Call pi5 / qwen",
@@ -650,6 +691,17 @@
     [
      {
       "node": "Reject",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Call main / web": {
+   "main": [
+    [
+     {
+      "node": "Respond \u00b7 device call",
       "type": "main",
       "index": 0
      }

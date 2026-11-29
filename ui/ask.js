@@ -6,9 +6,11 @@ const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const MACHINE = { pi5: "Raspberry Pi", debian4: "macbian", "win11-coder": "Coder laptop", "win11-ocr": "OCR laptop",
-  "win10-sd": "Image laptop", "win10-think": "Reasoning laptop" };
-const DOING = { information: "finding facts", writing: "writing", code: "coding", reasoning: "reasoning", image: "drawing" };
-const CAP_OF = { text: "information", summarize: "writing", code: "code", check: "reasoning", illustrate: "image", ocr: "ocr" };
+  "win10-sd": "Image laptop", "win10-think": "Reasoning laptop", main: "Main laptop" };
+const DOING = { information: "finding facts", writing: "writing", code: "coding", reasoning: "reasoning", image: "drawing",
+  web: "searching the web" };
+const CAP_OF = { text: "information", summarize: "writing", code: "code", check: "reasoning", illustrate: "image", ocr: "ocr",
+  web: "web" };
 const name = (wid) => MACHINE[wid] || wid;
 const num = (v) => (Number.isFinite(Number(v)) ? String(Number(v)) : "?");  // server/worker numbers: never markup
 const ALLOWED = [".txt", ".eml", ".md", ".pdf", ".png", ".jpg", ".jpeg", ".webp"];  // same list as the dispatcher
@@ -237,6 +239,16 @@ function howHTML(run) {
 }
 
 // ---------------------------------------------------------------- safe, small markdown: escape first, then format
+// Links (web sources): the text is already escaped; only http(s) targets become links, opened in a new tab with no
+// referrer and no access to this page. Anything else (javascript:, data:, ...) stays plain text.
+function links(escaped) {
+  const safe = (u) => { try { const x = new URL(u.replace(/&amp;/g, "&")); return /^https?:$/.test(x.protocol) ? x.href : null; } catch { return null; } };
+  const a = (href, label) => `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer nofollow">${label}</a>`;
+  return escaped
+    .replace(/\[([^\]]{1,200})\]\((https?:\/\/[^\s)]+)\)/g, (m, label, u) => { const h = safe(u); return h ? a(h, label) : m; })
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)"]+[^\s<)".,;:!?])/g, (m, pre, u) => { const h = safe(u); return h ? pre + a(h, u) : m; });
+}
+
 function render(md) {
   const blocks = [];
   let s = String(md || "").replace(/```[a-zA-Z0-9]*\r?\n([\s\S]*?)```/g, (m, code) => { blocks.push(code); return `\u0000${blocks.length - 1}\u0000`; });
@@ -251,6 +263,7 @@ function render(md) {
       .replace(/^#{1,4}\s+(.*)$/, "<h3>$1</h3>")
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
       .replace(/`([^`]+)`/g, "<code>$1</code>");
+    l = links(l);
     html += item ? `<li>${l}</li>` : l.startsWith("<h3>") ? l : l.trim() ? `<p>${l}</p>` : "";
   }
   if (inList) html += "</ul>";

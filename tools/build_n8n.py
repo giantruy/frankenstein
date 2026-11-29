@@ -29,7 +29,8 @@ import uuid
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from frankenstein.devices import base_url  # noqa: E402
-ALLOWED = {"llama_chat": ["/v1/chat/completions"], "embed": ["/v1/embeddings"], "ppocr": ["/ocr"], "sd": ["/generate"]}
+ALLOWED = {"llama_chat": ["/v1/chat/completions"], "embed": ["/v1/embeddings"], "ppocr": ["/ocr"], "sd": ["/generate"],
+           "web": ["/search"]}
 SETTINGS = {"executionOrder": "v1", "saveDataSuccessExecution": "none", "saveManualExecutions": False,
             "saveDataErrorExecution": "all", "saveExecutionProgress": False, "callerPolicy": "workflowsFromSameOwner"}
 

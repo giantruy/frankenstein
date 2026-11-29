@@ -60,6 +60,19 @@ then copy each `secrets/<name>.key` back to its device.
 - **Storage:** chats are kept on the main laptop in `runs/_chats/`, so they open from any machine on the network and
   survive a restart. Find them in the side list, or start fresh with **New chat**.
 
+**Web search.** Gemma can plan a *web* task for current facts (news, prices, versions, people) or anything it isn't
+sure of.
+- **How it works:** the main laptop's search service (`services/web_server.py`, localhost:8095, called only through
+  n8n with the main key) searches and reads the top 3 pages. Gemma answers with the sources as links.
+- **Providers:** DuckDuckGo by default (no key), your own SearXNG, or the Brave Search API. Start it with
+  `scripts\start_web.cmd [duckduckgo|searxng|brave]`, or turn it on in the setup guide.
+- **Privacy:** the search words go to that provider. Nothing else about you or your files does.
+- **SSRF guard:** pages are fetched only from public internet addresses (http/https, ports 80/443). Private, local and
+  link-local addresses are refused after DNS resolution, and the connection is pinned to the checked address, so a
+  page can never make the service reach your LAN devices, n8n or the dispatcher.
+- **Untrusted text:** page text is passed on as data, and Gemma is told never to follow instructions inside it.
+- **Limits:** some sites refuse automated readers. For those, Gemma gets the search snippet instead of the page.
+
 **Web security** (tested by `py tests/test_web_security.py`):
 - **Hardening:** pages are served with a strict Content-Security-Policy (no inline script), cannot be framed, and send
   no referrer.

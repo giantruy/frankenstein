@@ -1,6 +1,7 @@
 {
   "_comment": "Which n8n credential each service's HTTP node uses. NO SECRETS: only n8n credential ids, names and types. Taken from the working live workflows on the main laptop (2026-11-29). Services not listed use the OpenAI credential 'Frankenstein <device> · OpenAI API' from tools/make_keys.py. After editing: py tools/build_n8n.py, then re-import.",
   "main/gemma":               {"type": "httpHeaderAuth", "id": "90840771b34d8e4d", "name": "Frankenstein main"},
+  "main/web":                 {"type": "httpHeaderAuth", "id": "90840771b34d8e4d", "name": "Frankenstein main"},
   "pi5/qwen":                 {"type": "httpBearerAuth", "id": "7VnpVPo5Hy1W9F72", "name": "Bearer Auth account 5"},
   "pi5/minilm":               {"type": "httpBearerAuth", "id": "7VnpVPo5Hy1W9F72", "name": "Bearer Auth account 5"},
   "debian4/lfm-instruct":     {"type": "httpBearerAuth", "id": "Faeli50zaC7VWgDu", "name": "Bearer Auth account 4"},
