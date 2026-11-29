@@ -1103,7 +1103,9 @@ def make_handler(hub: Hub):
             q = urllib.parse.parse_qs(u.query)
             parts = [urllib.parse.unquote(p) for p in u.path.split("/") if p]
             try:
-                if u.path in ("/", "/index.html"):
+                if u.path in ("/", "/ask"):  # the simple page for people asking the cluster
+                    return self._file(os.path.join(UI_DIR, "ask.html"))
+                if u.path in ("/board", "/index.html"):  # the full machine / job board
                     return self._file(os.path.join(UI_DIR, "index.html"))
                 if parts[:1] == ["ui"] and len(parts) == 2:
                     return self._file(os.path.join(UI_DIR, os.path.basename(parts[1])))
@@ -1171,9 +1173,11 @@ def make_handler(hub: Hub):
                     for fobj in body.get("files") or []:
                         name = SAFE_NAME.sub("_", os.path.basename(fobj["name"]))[:120] or "upload"
                         files.append((name, base64.b64decode(fobj["data_b64"])))
-                    if not files:
-                        return self._send(400, {"error": "no files"})
                     opts = body.get("options") or {}
+                    if not files and opts.get("mode") != "general":  # a plain question needs no attachments
+                        return self._send(400, {"error": "no files"})
+                    if not (body.get("question") or "").strip() and opts.get("mode") == "general":
+                        return self._send(400, {"error": "empty request"})
                     if opts.get("plan_file") and not os.path.normpath(opts["plan_file"]).startswith("bench"):
                         return self._send(400, {"error": "plan_file must live under bench/"})
                     run = hub.create_run(body.get("question") or "", files, opts)

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frankenstein</title>
+<link rel="stylesheet" href="/ui/ask.css">
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <a class="brand" href="/">Frankenstein</a>
+    <a class="details" href="/board" id="detailsLink">Machine details</a>
+  </header>
+
+  <main>
+    <h1>What should the cluster do?</h1>
+
+    <form id="askForm" class="composer" autocomplete="off">
+      <label class="sr-only" for="q">Your request</label>
+      <textarea id="q" rows="3" placeholder="Ask a question, give it a writing or coding job, or attach files and ask about them."></textarea>
+      <div class="composer-row">
+        <input type="file" id="files" multiple accept=".txt,.eml,.md,.pdf,.png,.jpg,.jpeg" hidden>
+        <button type="button" class="ghost" id="addFiles">Add files</button>
+        <ul class="filelist" id="fileList" aria-label="Attached files"></ul>
+        <button type="submit" class="ask" id="askBtn">Ask</button>
+      </div>
+    </form>
+
+    <p class="ready" id="ready" aria-live="polite">Checking which machines are on…</p>
+
+    <div class="examples" id="examples">
+      <span>Try:</span>
+      <button type="button" class="example">Write a short welcome email for new club members.</button>
+      <button type="button" class="example">Write a Python function that checks whether a date like 2027-02-30 is real.</button>
+      <button type="button" class="example">What is 15% of a $432.50 budget, and what remains?</button>
+    </div>
+
+    <section class="run" id="run" hidden>
+      <ol class="seam" id="seam" aria-label="Progress"></ol>
+      <p class="status" id="status" aria-live="polite"></p>
+      <article class="answer" id="answer" hidden></article>
+      <section class="open" id="open" hidden>
+        <h2>Still open</h2>
+        <ul id="openList"></ul>
+      </section>
+      <details class="how" id="how" hidden>
+        <summary>How each machine helped</summary>
+        <div id="howList"></div>
+      </details>
+    </section>
+  </main>
+</div>
+<script src="/ui/ask.js"></script>
+</body>
+</html>
