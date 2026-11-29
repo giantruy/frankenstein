@@ -818,6 +818,9 @@ class Hub:
             if ocr_ids:
                 self._wait_jobs(list(ocr_ids.values()), timeout_s=self._deadline("ocr") * 2)
             self._retrieve_for_tasks(run, needs_retrieval)
+        elif needs_retrieval and inventory:  # no separate retrieval service: give those tasks the attached files
+            for t in needs_retrieval:
+                t["auto_units"] = [u["unit_id"] for u in inventory[:8]]
         # 3. one job per task; dependencies wait for earlier tasks (and the OCR of the files they read) ------
         jids = []
         for t in plan["tasks"]:

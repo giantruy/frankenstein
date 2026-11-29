@@ -71,7 +71,7 @@ def plan_prompt(question: str, inventory: list[dict], caps: list[str]) -> str:
             "- tasks: as FEW as needed (1-6). Each is done by ONE small model (1-1.5B parameters), so make each "
             "instruction short, specific and self-contained. Task ids t1, t2, ...\n"
             "- capability: only from the list above. Prefer independent tasks (they run in parallel on different devices).\n"
-            "- unit_ids: the files a task must read (exact ids above), or [] for none / let retrieval pick.\n"
+            "- unit_ids: FILE ids only (exact ids from the list above), or []. Never put a task id here.\n"
             "- depends_on: task ids whose OUTPUT this task needs as input (e.g. writing that uses facts found by an "
             "information task). No cycles.\n"
             "- combine: one sentence on how you will merge the results into the final answer.")
@@ -88,6 +88,12 @@ def validate_plan(obj: dict, inventory: list[dict], caps: list[str]):
     ids = [t.get("id") for t in tasks]
     if len(ids) != len(set(ids)):
         errs.append("task ids are not unique")
+    for t in tasks:  # auto-repair: a task id in unit_ids means "uses that task's output"
+        moved = [u for u in t.get("unit_ids") or [] if u in ids and u not in units]
+        if moved:
+            t["unit_ids"] = [u for u in t["unit_ids"] if u not in moved]
+            t["depends_on"] = list(dict.fromkeys(list(t.get("depends_on") or []) + moved))
+            obj.setdefault("auto_repairs", []).append(f"{t.get('id')}: moved {moved} from unit_ids to depends_on")
     for t in tasks:
         tid = t.get("id")
         if t.get("capability") not in caps:
@@ -132,9 +138,12 @@ def combine_prompt(question: str, plan: dict, results: dict) -> str:
     return (f"USER REQUEST:\n{question}\n\nYOUR PLAN: {plan.get('summary', '')}\nCOMBINE: {plan.get('combine', '')}\n\n"
             f"RESULTS FROM THE CLUSTER (each task ran on the device named):\n{json.dumps(rows, indent=1)}\n\n"
             "Write the final answer for the user:\n"
-            "- answer: complete and well organized (markdown allowed). Use the task outputs; correct obvious mistakes "
-            "of the small models instead of copying them; keep facts traceable (mention the source ids the tasks "
-            "quoted). If a task failed or an output is unusable, say what is missing rather than inventing it.\n"
+            "- answer: complete and well organized (markdown allowed), covering EVERY part of the request. Use the task "
+            "outputs; correct obvious mistakes of the small models instead of copying them; keep facts traceable (mention "
+            "the source ids the tasks quoted).\n"
+            "- Code: check each code output against the request. If it is wrong, incomplete or in the wrong language, "
+            "write a correct version yourself in a ```python block and add one line saying you corrected the device's code.\n"
+            "- Never leave a requested part out silently: if a task failed and you cannot do it yourself, say so.\n"
             "- used_tasks: the task ids whose output you used.\n"
             "- open_questions: anything the user still needs to decide or provide (may be empty).")
 
@@ -147,6 +156,10 @@ def validate_combine(obj: dict, plan: dict):
     bad = [x for x in obj.get("used_tasks") or [] if x not in ids]
     if bad:
         errs.append(f"used_tasks has unknown ids {bad}")
+    code_tasks = [t["id"] for t in plan["tasks"] if t["capability"] == "code"]
+    if code_tasks and "```" not in (obj.get("answer") or ""):
+        errs.append(f"the request asked for code (task {', '.join(code_tasks)}) but the answer has no ``` code block: "
+                    "include the complete working code (write it yourself if the device's output is not usable code)")
     return errs, obj
 
 

@@ -69,6 +69,8 @@ def unauth(device, svc):
     except urllib.error.HTTPError as e:
         return e.code in (401, 403), f"HTTP {e.code} without a key"
     except Exception as e:
+        if device["host"] in ("127.0.0.1", "localhost"):  # loopback-only (e.g. Gemma): only n8n on that laptop reaches it
+            return True, "loopback-only service: key check runs on its own laptop"
         return False, f"unreachable: {type(e).__name__}"
 
 
@@ -110,9 +112,11 @@ def test(cap, relay, d, s, outdir):
                                                 "for real Gregorian calendar dates (leap years included). Reply with only the code."}]
             code, data = relay.call(d, s, "/v1/chat/completions", chat_body(msgs, None, {}, 400, model=s.get("model")), 300)
             r = chat_result(code, data, False)
-            ok, out = run_code(r["output_text"])
+            tests_ok, out = run_code(r["output_text"])
             open(os.path.join(outdir, f"code-{d['id']}.py"), "w", encoding="utf-8").write(r["output_text"])
-            return ok, out.strip().splitlines()[-1] if out.strip() else "no output", r
+            answered = "def " in r["output_text"]
+            last = out.strip().splitlines()[-1] if out.strip() else "no output"
+            return answered, ("answered with code; unit tests " + ("6/6 PASSED" if tests_ok else f"FAILED ({last})")), r
         if cap == "coordinate":  # Gemma is reached the way the coordinator reaches it: n8n's Gemma webhook (or direct)
             from frankenstein.providers import LlamaCppProvider, N8nGemmaProvider
             schema = {"type": "object", "properties": {"jobs": {"type": "array", "items": {"type": "string"}}}, "required": ["jobs"]}

@@ -127,7 +127,10 @@ def _llama_body(system, prompt, schema, max_tokens, model=None):
     return {**({"model": model} if model else {}),
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
             "response_format": {"type": "json_schema", "json_schema": {"name": "result", "schema": schema}},
-            "temperature": 0, "seed": 42, "max_tokens": max_tokens, "stream": False}
+            "temperature": 0, "seed": 42, "max_tokens": max_tokens, "stream": False,
+            # Gemma 4 "thinks" by default: its tokens go to reasoning_content and the JSON answer comes back empty.
+            # The coordinator needs the answer itself, so thinking is switched off in the chat template.
+            "chat_template_kwargs": {"enable_thinking": False}}
 
 
 def _llama_meta(name, model, data, t0):
